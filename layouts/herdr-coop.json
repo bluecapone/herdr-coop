@@ -412,6 +412,34 @@
                       }
                     },
                     {
+                      "id": "ci",
+                      "label": "CI",
+                      "icon": "mods/ci-dash/ci.svg",
+                      "when": {
+                        "node": "ci"
+                      },
+                      "action": {
+                        "type": "panel",
+                        "container": "panel",
+                        "stack": "panel-body",
+                        "target": "ci"
+                      }
+                    },
+                    {
+                      "id": "automations",
+                      "label": "Automations",
+                      "icon": "mods/automations/automations.svg",
+                      "when": {
+                        "node": "automations"
+                      },
+                      "action": {
+                        "type": "panel",
+                        "container": "panel",
+                        "stack": "panel-body",
+                        "target": "automations"
+                      }
+                    },
+                    {
                       "id": "browser",
                       "label": "Browser",
                       "icon": "mods/coop-button/globe.svg",
@@ -554,7 +582,7 @@
                           "id": "files",
                           "type": "block",
                           "content": {
-                            "mod": "file-explorer"
+                            "mod": "filetree"
                           }
                         },
                         {
@@ -575,6 +603,23 @@
                                 "child": "files"
                               }
                             }
+                          }
+                        },
+                        {
+                          "id": "ci",
+                          "type": "block",
+                          "content": {
+                            "mod": "ci-dash",
+                            "props": {
+                              "panel": true
+                            }
+                          }
+                        },
+                        {
+                          "id": "automations",
+                          "type": "block",
+                          "content": {
+                            "mod": "automations"
                           }
                         }
                       ]
@@ -632,7 +677,7 @@
               "id": "status",
               "type": "block",
               "content": {
-                "mod": "hide-names"
+                "mod": "session-bar"
               },
               "size": {
                 "weight": 1

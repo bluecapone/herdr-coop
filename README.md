@@ -14,7 +14,10 @@ ends the Maps it started.
 
 | Button | Does |
 |---|---|
-| Files, Git, Search | show `file-explorer`, `git-panel`, `project-search` in the right panel (Power Tools) |
+| Files | shows `filetree` in the right panel (in place of Power Tools' `file-explorer`) |
+| Git, Search | show `git-panel`, `project-search` in the right panel (Power Tools) |
+| CI | shows `ci-dash` (GitHub Actions runs, dispatch, artifacts of the focused repo) in the right panel |
+| Automations | shows `automations` (scheduled agent prompts) in the right panel; needs the `herdr-automations` scheduler |
 | Browser | splits a pane to the right running `terminal-browser` (its graphics check skipped with `PIXEL_SKIP_GRAPHICS_CHECK=1`: a new Herdr pane answers it after the 500 ms it waits) |
 | Markdown | opens `markdown-panel` as a window |
 | Forge | opens `forge-window` (PRs, CI, issues, milestones, runners, velocity) |
@@ -24,6 +27,8 @@ Its "+" opens `open-with` (open the pane's folder in an editor).
 
 **Sidebar, above the footer:** a "Power Tools Settings" row opens that dialog (`coop-button`, this repo's own
 one-button-one-command mod: `props` = `icon`, `text`, `label`, `command`, `args`, `hairline`).
+
+**Status row:** `session-bar` in place of Power Tools' status block: folder, branch, ahead/behind, changed/staged/conflicted files, stashes.
 
 **Floating:** `pluck` and `better-alerts` (system notifications via `notify-send` when an agent is blocked or done).
 
@@ -41,10 +46,12 @@ Copies, not forks: update them from their source.
 | `skillshare` | [runkids/skillshare](https://github.com/runkids/skillshare) | MIT |
 | `markdown-panel` | [h0ru5/herdr-md-review](https://github.com/h0ru5/herdr-md-review) | Apache-2.0 |
 | `open-with` | [jlopezlira/herdr-kanso](https://github.com/jlopezlira/herdr-kanso) | Apache-2.0 |
+| `filetree`, `file-icons`, `ci-dash`, `session-bar` | [cybertron288/herdr-mods](https://github.com/cybertron288/herdr-mods) | MIT |
+| `automations` | [DnzzL/herdr-automations](https://github.com/DnzzL/herdr-automations) | MIT |
 | `forge-*` (7) | own | |
 | `coop-button`, `coop-tab-button` | own | |
 
-`better-icons` isn't in the layout: only munza's `better-files` reads it.
+`better-icons` isn't in the layout: only munza's `better-files` reads it. `file-icons` isn't either, but `filetree` draws its icons from `mods/file-icons/icons/`.
 
 Not vendored: the Power Tools mods and `pluck` ([rmarganti/herdr-app-pluck](https://github.com/rmarganti/herdr-app-pluck), a Rust tool with a mod).
 
@@ -90,4 +97,4 @@ The file fills after each session's next reply.
 
 ## Requirements
 
-`rg`, `node`, `gh` (Power Tools); `glab` or `gh` (Forge); `notify-send` (better-alerts on Linux); `skillshare` CLI; `terminal-browser` (Browser button); `python3` (the status line).
+`rg`, `node`, `gh` (Power Tools); `glab` or `gh` (Forge); `notify-send` (better-alerts on Linux); `skillshare` CLI; `terminal-browser` (Browser button); `herdr-automations` (Automations, see its README); `python3` (the status line).
