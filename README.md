@@ -18,8 +18,8 @@ layout, with [Better Tabs](https://github.com/munza/herdr-mods) as the tab bar a
 
 Its "+" opens `open-with` (open the pane's folder in an editor).
 
-**Sidebar footer:** a sliders button right of the gear opens Power Tools Settings (`coop-button`, this repo's own
-one-icon-one-command mod: `props` = `icon`, `label`, `command`, `args`, `hairline`).
+**Sidebar, above the footer:** a "Power Tools Settings" row opens that dialog (`coop-button`, this repo's own
+one-button-one-command mod: `props` = `icon`, `text`, `label`, `command`, `args`, `hairline`).
 
 **Floating:** `pluck` and `better-alerts` (system notifications via `notify-send` when an agent is blocked or done).
 
@@ -68,7 +68,7 @@ herdr-app do layout.switch '{"name":"herdr-coop"}'
 `layouts/herdr-coop.json` was generated from `herdr-powertools.json`. When Power Tools changes its layout,
 redo the same edits: `tabs` block → `better-tabs` with the buttons above, `agenttrail` added to `panel-body`,
 a hidden `skillshare-panel` column after `sheet`,
-`sidebar-footer` wrapped in `sidebar-footer-row` with the `coop-button` block, and the `pluck` and `better-alerts` floats.
+a 36 px `powertools-settings-button` block (`coop-button`) above `sidebar-footer`, and the `pluck` and `better-alerts` floats.
 
 ## Requirements
 

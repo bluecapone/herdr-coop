@@ -292,46 +292,37 @@
           ]
         },
         {
-          "id": "sidebar-footer-row",
-          "type": "row",
-          "resizable": false,
+          "id": "powertools-settings-button",
+          "type": "block",
+          "size": {
+            "px": 36
+          },
+          "content": {
+            "mod": "coop-button",
+            "props": {
+              "icon": "mods/coop-button/sliders.svg",
+              "text": "Power Tools Settings",
+              "label": "Power Tools Settings",
+              "command": "mod.open",
+              "args": {
+                "name": "powertools-settings"
+              },
+              "hairline": true
+            }
+          }
+        },
+        {
+          "id": "sidebar-footer",
+          "type": "block",
+          "content": {
+            "mod": "side-names",
+            "props": {
+              "part": "foot"
+            }
+          },
           "size": {
             "px": 32
-          },
-          "children": [
-            {
-              "id": "sidebar-footer",
-              "type": "block",
-              "content": {
-                "mod": "side-names",
-                "props": {
-                  "part": "foot"
-                }
-              },
-              "size": {
-                "weight": 1
-              }
-            },
-            {
-              "id": "powertools-settings-button",
-              "type": "block",
-              "size": {
-                "px": 34
-              },
-              "content": {
-                "mod": "coop-button",
-                "props": {
-                  "icon": "mods/coop-button/sliders.svg",
-                  "label": "Power Tools Settings",
-                  "command": "mod.open",
-                  "args": {
-                    "name": "powertools-settings"
-                  },
-                  "hairline": true
-                }
-              }
-            }
-          ]
+          }
         }
       ]
     },
