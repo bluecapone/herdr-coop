@@ -192,7 +192,7 @@ export default class SessionBar extends View {
     const GAP = 9, LINE = 15;
     const routerLines = router ? Math.ceil(router.label.length / 40) : 0;
     return 24 + 14 + GAP + 18 + (routerLines ? GAP + routerLines * LINE : 0)
-      + (i?.meters?.length ?? 0) * (GAP + 18) + (i?.at ? GAP + LINE : 0) + 12;
+      + (i?.meters?.length ?? 0) * (GAP + 18) + (i?.tokens ? GAP + LINE : 0) + (i?.cost != null ? GAP + LINE : 0) + (i?.at ? GAP + LINE : 0) + 12;
   }
 
   // cc-model-router for the focused Claude Code pane: the plugin's switch in Claude Code's
