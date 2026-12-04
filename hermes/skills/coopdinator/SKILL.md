@@ -65,7 +65,7 @@ From the worktree, not from the Report:
 
 ## Rules that `coop` already enforces
 
-Don't move a task while its delegate works; at most three in doing/; a Brief before start; done only when the branch is merged (`coop sweep` detects it) or, for a report-only task, after Simão has answered it. Simão merges; you never merge, push, or delete worktrees and branches.
+Don't move a task while its delegate works; at most three in doing/; a Brief before start; done only when the branch is merged (`coop sweep` detects it) or has no commits. A squash or rebase merge is not detected: Simão deletes the branch, then the task can go to done. Simão merges; you never merge, push, or delete worktrees and branches.
 
 ## Quiet delegates
 

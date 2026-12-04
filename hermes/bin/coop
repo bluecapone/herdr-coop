@@ -113,13 +113,17 @@ def default_branch(repo: Path) -> str:
     raise CoopError(f"{repo}: no origin/HEAD, main or master")
 
 
-def merged(repo: Path, slug: str, base: str) -> bool:
-    """coop/<slug> got commits and they are in the default branch, locally or on origin (merged on the forge).
-    A branch nobody committed to is an ancestor of the default branch too, so its reflog must show a commit."""
+def committed(repo: Path, slug: str) -> bool:
+    """coop/<slug> got a commit. A branch nobody committed to is an ancestor of the default branch too,
+    so its reflog must show a commit beyond its creation."""
     branch = f"refs/heads/coop/{slug}"
-    if not git(repo, "rev-parse", "--verify", "--quiet", branch, check=False):
-        return False
-    if len(git(repo, "log", "-g", "--format=%H", branch, check=False).splitlines()) < 2:
+    return len(git(repo, "log", "-g", "--format=%H", branch, check=False).splitlines()) >= 2
+
+
+def merged(repo: Path, slug: str, base: str) -> bool:
+    """coop/<slug> got commits and they are in the default branch, locally or on origin (merged on the forge)."""
+    branch = f"refs/heads/coop/{slug}"
+    if not committed(repo, slug):
         return False
     git(repo, "fetch", "--quiet", "origin", base, check=False)
     for target in (f"refs/heads/{base}", f"refs/remotes/origin/{base}"):
@@ -413,6 +417,9 @@ def cmd_brief(a):
 def cmd_move(a):
     repo, slug = resolve_repo(a.repo), check_slug(a.slug)
     refuse_if_working(repo, slug)
+    if a.state == "done" and committed(repo, slug) and not merged(repo, slug, default_branch(repo)):
+        raise CoopError(f"{repo.name}/{slug}: coop/{slug} has commits that are not merged; merge it first "
+                        "(after a squash or rebase merge, delete the branch)")
     dest = move(repo, slug, a.state)
     log_event({"kind": "moved", "repo": str(repo), "slug": slug, "to": a.state})
     print(f"{repo.name}/{slug}: now in {a.state}/ ({dest})")
