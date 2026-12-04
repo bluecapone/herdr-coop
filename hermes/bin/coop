@@ -426,7 +426,7 @@ def cmd_scan(a):
         for line in todo.read_text().splitlines():
             mm = OPEN_ITEM.match(line)
             if mm and mm.group(2).strip() not in filed:
-                print(f"{repo.name}: {mm.group(2).strip()}")
+                print(f"{todo}: {mm.group(2).strip()}")
 
 
 def fleet(dels: dict) -> list[dict]:
