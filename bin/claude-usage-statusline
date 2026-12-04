@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""Claude Code status line that feeds Herdr Power Tools' Agent Usage.
+
+Claude Code pipes a JSON document to the status line command on every redraw. Its
+`rate_limits.five_hour` / `seven_day` ({used_percentage, resets_at: epoch seconds}) are
+saved to ~/.claude/statusline/.usage-cache.json, the file `agent-usage` reads
+(collect.mjs: claudeLimits()):
+
+  { fiveHour, fiveHourResets, sevenDay, sevenDayResets,          # resets: ISO 8601
+    week: { resets, peak, samples: [[ms, pct]...], seen: {session: [pct, ms]} } }
+
+`week.seen` keeps each session's last reading, so the collector can tell a reset of the
+limit (a session's own reading falling well under the peak) from an idle session
+redrawing an older, lower reading. `peak` rises only with readings that moved.
+
+Prints one short line for Claude Code: "5h 12% · 7d 40%".
+"""
+import fcntl, json, os, sys, tempfile, time
+from datetime import datetime, timezone
+
+CACHE = os.path.expanduser("~/.claude/statusline/.usage-cache.json")
+RESET_DROP = 5        # points a session's own reading must fall under the peak to count as a reset
+MAX_SAMPLES = 400     # [ms, pct] points kept for the current week
+MAX_SEEN = 64         # sessions remembered
+
+
+def iso(seconds):
+    if not isinstance(seconds, (int, float)):
+        return None
+    return datetime.fromtimestamp(seconds, timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def window(limits, key):
+    w = (limits or {}).get(key) or {}
+    pct = w.get("used_percentage")
+    return (round(float(pct), 1) if isinstance(pct, (int, float)) else None), iso(w.get("resets_at"))
+
+
+def update(cache, session, five, five_resets, week_pct, week_resets, now):
+    cache = dict(cache) if isinstance(cache, dict) else {}
+    if five is not None:
+        cache["fiveHour"], cache["fiveHourResets"] = five, five_resets
+    if week_pct is None:
+        return cache
+    cache["sevenDay"], cache["sevenDayResets"] = week_pct, week_resets
+    week = cache.get("week")
+    if not isinstance(week, dict) or week.get("resets") != week_resets:
+        week = {"resets": week_resets, "peak": week_pct, "samples": [], "seen": {}}
+    seen = week.get("seen") if isinstance(week.get("seen"), dict) else {}
+    prev = seen.get(session)
+    moved = prev is None or prev[0] != week_pct
+    peak = week.get("peak") if isinstance(week.get("peak"), (int, float)) else week_pct
+    if prev is not None and week_pct < prev[0] and week_pct <= peak - RESET_DROP:
+        peak = week_pct                      # this session saw the limit reset
+    elif moved:
+        peak = max(peak, week_pct)
+    if session:
+        seen[session] = [week_pct, now if moved else prev[1]]
+        if len(seen) > MAX_SEEN:
+            seen = dict(sorted(seen.items(), key=lambda kv: kv[1][1])[-MAX_SEEN:])
+    samples = [s for s in week.get("samples", []) if isinstance(s, list) and len(s) == 2]
+    if moved and (not samples or samples[-1][1] != week_pct):
+        samples.append([now, week_pct])
+    week.update(peak=peak, samples=samples[-MAX_SAMPLES:], seen=seen)
+    cache["week"] = week
+    return cache
+
+
+def main():
+    try:
+        data = json.load(sys.stdin)
+    except Exception:
+        data = {}
+    limits = data.get("rate_limits")
+    five, five_resets = window(limits, "five_hour")
+    week_pct, week_resets = window(limits, "seven_day")
+    if five is not None or week_pct is not None:
+        os.makedirs(os.path.dirname(CACHE), exist_ok=True)
+        with open(CACHE + ".lock", "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            try:
+                with open(CACHE) as f:
+                    cache = json.load(f)
+            except Exception:
+                cache = {}
+            cache = update(cache, data.get("session_id"), five, five_resets, week_pct, week_resets,
+                           int(time.time() * 1000))
+            fd, tmp = tempfile.mkstemp(dir=os.path.dirname(CACHE), prefix=".usage-cache.")
+            with os.fdopen(fd, "w") as f:
+                json.dump(cache, f)
+            os.replace(tmp, CACHE)
+    parts = [f"{label} {pct:.0f}%" for label, pct in (("5h", five), ("7d", week_pct)) if pct is not None]
+    print(" · ".join(parts))
+
+
+if __name__ == "__main__":
+    main()

@@ -70,6 +70,20 @@ redo the same edits: `tabs` block → `better-tabs` with the buttons above, `age
 a hidden `skillshare-panel` column after `sheet`,
 a 36 px `powertools-settings-button` block (`coop-button`) above `sidebar-footer`, and the `pluck` and `better-alerts` floats.
 
+## Claude limits in the usage widget
+
+Agent Usage reads Claude's limits from `~/.claude/statusline/.usage-cache.json`, which Power Tools doesn't
+ship a writer for. `bin/claude-usage-statusline` is one: a Claude Code status line that saves the
+`rate_limits` Claude Code gives it (5-hour and 7-day, subscribers only) in that file's format, keeping each
+session's last reading (`week.seen`) so a reset of the limit is told apart from an idle session. It prints
+`5h 12% · 7d 40%`. Turn it on in `~/.claude/settings.json`:
+
+```json
+"statusLine": { "type": "command", "command": "/path/to/herdr-coop/bin/claude-usage-statusline", "padding": 0 }
+```
+
+The file fills after each session's next reply.
+
 ## Requirements
 
-`rg`, `node`, `gh` (Power Tools); `glab` or `gh` (Forge); `notify-send` (better-alerts on Linux); `skillshare` CLI.
+`rg`, `node`, `gh` (Power Tools); `glab` or `gh` (Forge); `notify-send` (better-alerts on Linux); `skillshare` CLI; `python3` (the status line).
