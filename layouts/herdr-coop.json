@@ -412,6 +412,23 @@
                       }
                     },
                     {
+                      "id": "browser",
+                      "label": "Browser",
+                      "icon": "mods/coop-button/globe.svg",
+                      "action": {
+                        "type": "command",
+                        "name": "pane.split",
+                        "args": {
+                          "direction": "right",
+                          "argv": [
+                            "env",
+                            "PIXEL_SKIP_GRAPHICS_CHECK=1",
+                            "terminal-browser"
+                          ]
+                        }
+                      }
+                    },
+                    {
                       "id": "markdown",
                       "label": "Markdown",
                       "icon": "file",

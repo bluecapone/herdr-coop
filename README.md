@@ -15,6 +15,7 @@ ends the Maps it started.
 | Button | Does |
 |---|---|
 | Files, Git, Search | show `file-explorer`, `git-panel`, `project-search` in the right panel (Power Tools) |
+| Browser | splits a pane to the right running `terminal-browser` (its graphics check skipped with `PIXEL_SKIP_GRAPHICS_CHECK=1`: a new Herdr pane answers it after the 500 ms it waits) |
 | Markdown | opens `markdown-panel` as a window |
 | Forge | opens `forge-window` (PRs, CI, issues, milestones, runners, velocity) |
 | Skillshare | shows or hides the `skillshare-panel` column |
@@ -89,4 +90,4 @@ The file fills after each session's next reply.
 
 ## Requirements
 
-`rg`, `node`, `gh` (Power Tools); `glab` or `gh` (Forge); `notify-send` (better-alerts on Linux); `skillshare` CLI; `python3` (the status line).
+`rg`, `node`, `gh` (Power Tools); `glab` or `gh` (Forge); `notify-send` (better-alerts on Linux); `skillshare` CLI; `terminal-browser` (Browser button); `python3` (the status line).
