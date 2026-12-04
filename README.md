@@ -14,7 +14,6 @@ ends the Maps it started.
 
 | Button | Does |
 |---|---|
-| Asks | shows `asks` in the right panel: one card per question an agent is waiting on (permission dialogs, option menus, plain-text questions); answering on the card types the answer into that agent |
 | Files | shows `filetree` in the right panel (in place of Power Tools' `file-explorer`) |
 | Git, Search | show `git-panel`, `project-search` in the right panel (Power Tools) |
 | CI | shows `ci-dash` (GitHub Actions runs, dispatch, artifacts of the focused repo) in the right panel |
@@ -29,13 +28,6 @@ Its "+" opens `open-with` (open the pane's folder in an editor).
 one-button-one-command mod: `props` = `icon`, `text`, `label`, `command`, `args`, `hairline`).
 
 **Status row:** `session-bar` in place of Power Tools' status block: folder, branch, ahead/behind, changed/staged/conflicted files, stashes.
-
-**Asks detection:** `asks-engine`, in a 0 px block at the bottom of `work`, runs herdr-agent-ask's engine every second. Upstream runs it inside
-`tabs-asks`, its clone of Herdr's tab bar, which also shows and hides the right panel per space; herdr-coop keeps better-tabs, so
-`asks-engine` hosts the engine alone (`engine.js`, `parse.js`, `state.js` are upstream's, unchanged). Not taken: `spaces-asks`
-(per-space counts in the sidebar) and the count badge on the button. Plain-text questions at the end of a turn are classified
-with `claude -p --model haiku`; `"trailing_questions": false` in `~/.config/herdr-app/asks.json` turns that off. Answers
-are logged to `~/.config/herdr-app/decisions/<space>.md`.
 
 **Floating:** `pluck` and `better-alerts` (system notifications via `notify-send` when an agent is blocked or done).
 
@@ -54,9 +46,8 @@ Copies, not forks: update them from their source.
 | `markdown-panel` | [h0ru5/herdr-md-review](https://github.com/h0ru5/herdr-md-review) | Apache-2.0 |
 | `open-with` | [jlopezlira/herdr-kanso](https://github.com/jlopezlira/herdr-kanso) | Apache-2.0 |
 | `filetree`, `file-icons`, `ci-dash`, `session-bar` | [cybertron288/herdr-mods](https://github.com/cybertron288/herdr-mods) | MIT |
-| `asks`, `asks-engine` (engine files) | [sachin-philip/herdr-agent-ask](https://github.com/sachin-philip/herdr-agent-ask) | MIT |
 | `forge-*` (7) | own | |
-| `coop-button`, `coop-tab-button`, `asks-engine/main.js` | own | |
+| `coop-button`, `coop-tab-button` | own | |
 
 `better-icons` isn't in the layout: only munza's `better-files` reads it. `file-icons` isn't either, but `filetree` draws its icons from `mods/file-icons/icons/`.
 
