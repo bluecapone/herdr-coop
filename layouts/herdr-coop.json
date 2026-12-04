@@ -711,6 +711,24 @@
           ]
         },
         {
+          "id": "prompts-row",
+          "type": "block",
+          "resizable": false,
+          "size": {
+            "px": 28
+          },
+          "content": {
+            "mod": "coop-prompts",
+            "props": {
+              "prompts": [
+                { "text": "whats next?" },
+                { "text": "status" },
+                { "text": "continue" }
+              ]
+            }
+          }
+        },
+        {
           "id": "status-row",
           "type": "row",
           "resizable": false,

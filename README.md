@@ -39,6 +39,10 @@ from inside its prompt box rather than its footer.
 **Sidebar, above the footer:** a "Power Tools Settings" row opens that dialog (`coop-button`, this repo's own
 one-button-one-command mod: `props` = `icon`, `text`, `label`, `command`, `args`, `hairline`).
 
+**Prompts row**, above the status row: `coop-prompts` buttons that type their text into the focused terminal and
+press Enter (`hc send`): "whats next?", "status", "continue". Change them in the layout's `prompts-row` props
+(`prompts: [{ text, label? }]`).
+
 **Status row:** `session-bar` in place of Power Tools' status block: folder, branch, ahead/behind, changed/staged/conflicted files, stashes.
 
 **Floating:** `pluck` and `better-alerts` (system notifications via `notify-send` when an agent is blocked or done).
@@ -60,7 +64,7 @@ Copies, not forks: update them from their source.
 | `filetree`, `file-icons`, `ci-dash`, `session-bar` | [cybertron288/herdr-mods](https://github.com/cybertron288/herdr-mods) | MIT |
 | `cc-board`, `cc-inbox`, `cc-tasks`, `cc-status`, `cc-start`, `cc-handoff`, `cc-settings`, `cc-standup` | [digitaltracer/herdr-plugins](https://github.com/digitaltracer/herdr-plugins) (Command Center), patched | MIT |
 | `forge-*` (7) | own | |
-| `coop-button`, `coop-tab-button`, `coop-center-toggle` | own (`coop-center-toggle`'s icons are Command Center's) | |
+| `coop-button`, `coop-tab-button`, `coop-center-toggle`, `coop-prompts` | own (`coop-center-toggle`'s icons are Command Center's) | |
 
 `better-icons` isn't in the layout: only munza's `better-files` reads it. `file-icons` isn't either, but `filetree` draws its icons from `mods/file-icons/icons/`.
 
@@ -90,7 +94,7 @@ herdr-app do layout.switch '{"name":"herdr-coop"}'
 `layouts/herdr-coop.json` was generated from `herdr-powertools.json`. When Power Tools changes its layout,
 redo the same edits: `tabs` block → `better-tabs` with the buttons above, wrapped in `tabs-row` after the `map-button` block,
 a hidden `skillshare-panel` column after `sheet`,
-a 36 px `powertools-settings-button` block (`coop-button`) above `sidebar-footer`, and the `pluck` and `better-alerts` floats.
+a 28 px `prompts-row` (`coop-prompts`) before `status-row`, a 36 px `powertools-settings-button` block (`coop-button`) above `sidebar-footer`, and the `pluck` and `better-alerts` floats.
 
 ## Claude limits in the usage widget
 
