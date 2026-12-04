@@ -14,6 +14,8 @@ ends the Maps it started.
 
 | Button | Does |
 |---|---|
+| Inbox | shows `cc-inbox`: blocked agents (with their question and options), finished ones to review, failed CI, review requests |
+| Tasks | shows `cc-tasks`: the shown space's tabs in git repos, each with its changes, commits and PR (the task summary needs Command Center's Claude Code hook, not installed) |
 | Files | shows `filetree` in the right panel (in place of Power Tools' `file-explorer`) |
 | Git, Search | show `git-panel`, `project-search` in the right panel (Power Tools) |
 | CI | shows `ci-dash` (GitHub Actions runs, dispatch, artifacts of the focused repo) in the right panel |
@@ -23,6 +25,16 @@ ends the Maps it started.
 | Skillshare | shows or hides the `skillshare-panel` column |
 
 Its "+" opens `open-with` (open the pane's folder in an editor).
+
+**Board:** the terminals sit in a `center` stack with `cc-board`, a board of every agent's work (Needs you, In progress,
+In review, Todo). A **Terminals | Board** switch (`coop-center-toggle`) sits at the top of the Agents list.
+
+**Command Center data:** `cc-status` runs hidden in a 0 px block at the bottom of `work`; it is Command Center's only
+fetcher (`gh` for PRs and CI every 3 minutes, `hc read` for a blocked agent's question) and fills the shared `cc.*` state
+that Board, Inbox and Tasks read. Its settings are `~/.config/herdr-app/command-center.json`: Linear, Slack, the standup
+and Claude usage are off (Linear, Slack and the standup are headless `claude -p` runs on a schedule; Claude usage reads
+the macOS Keychain). Patches, marked `herdr-coop patch`: `xdg-open` and `wl-copy` off macOS, and omp's question read
+from inside its prompt box rather than its footer.
 
 **Sidebar, above the footer:** a "Power Tools Settings" row opens that dialog (`coop-button`, this repo's own
 one-button-one-command mod: `props` = `icon`, `text`, `label`, `command`, `args`, `hairline`).
@@ -46,8 +58,9 @@ Copies, not forks: update them from their source.
 | `markdown-panel` | [h0ru5/herdr-md-review](https://github.com/h0ru5/herdr-md-review) | Apache-2.0 |
 | `open-with` | [jlopezlira/herdr-kanso](https://github.com/jlopezlira/herdr-kanso) | Apache-2.0 |
 | `filetree`, `file-icons`, `ci-dash`, `session-bar` | [cybertron288/herdr-mods](https://github.com/cybertron288/herdr-mods) | MIT |
+| `cc-board`, `cc-inbox`, `cc-tasks`, `cc-status`, `cc-start`, `cc-handoff`, `cc-settings`, `cc-standup` | [digitaltracer/herdr-plugins](https://github.com/digitaltracer/herdr-plugins) (Command Center), patched | MIT |
 | `forge-*` (7) | own | |
-| `coop-button`, `coop-tab-button` | own | |
+| `coop-button`, `coop-tab-button`, `coop-center-toggle` | own (`coop-center-toggle`'s icons are Command Center's) | |
 
 `better-icons` isn't in the layout: only munza's `better-files` reads it. `file-icons` isn't either, but `filetree` draws its icons from `mods/file-icons/icons/`.
 
