@@ -370,6 +370,20 @@
                   "newMenu": "open-with",
                   "buttons": [
                     {
+                      "id": "asks",
+                      "label": "Asks",
+                      "icon": "mods/asks/asks.svg",
+                      "when": {
+                        "node": "asks"
+                      },
+                      "action": {
+                        "type": "panel",
+                        "container": "panel",
+                        "stack": "panel-body",
+                        "target": "asks"
+                      }
+                    },
+                    {
                       "id": "files",
                       "label": "Files",
                       "icon": "file",
@@ -565,6 +579,13 @@
                       "active": "files",
                       "children": [
                         {
+                          "id": "asks",
+                          "type": "block",
+                          "content": {
+                            "mod": "asks"
+                          }
+                        },
+                        {
                           "id": "files",
                           "type": "block",
                           "content": {
@@ -716,6 +737,16 @@
           },
           "size": {
             "px": 0
+          }
+        },
+        {
+          "id": "asks-engine",
+          "type": "block",
+          "size": {
+            "px": 0
+          },
+          "content": {
+            "mod": "asks-engine"
           }
         }
       ]
