@@ -60,7 +60,7 @@ Copies, not forks: update them from their source.
 | `agenttrail` | [sodiumsun/agenttrail](https://github.com/sodiumsun/agenttrail), plus an `autostart` prop (search `herdr-coop patch` in `main.js`) | MIT |
 | `skillshare` | [runkids/skillshare](https://github.com/runkids/skillshare) | MIT |
 | `markdown-panel` | [h0ru5/herdr-md-review](https://github.com/h0ru5/herdr-md-review) | Apache-2.0 |
-| `open-with` | [jlopezlira/herdr-kanso](https://github.com/jlopezlira/herdr-kanso) | Apache-2.0 |
+| `open-with` | [jlopezlira/herdr-kanso](https://github.com/jlopezlira/herdr-kanso), plus `spf` (superfile) in its split list (search `herdr-coop patch` in `main.js`) | Apache-2.0 |
 | `filetree`, `file-icons`, `ci-dash`, `session-bar` | [cybertron288/herdr-mods](https://github.com/cybertron288/herdr-mods) | MIT |
 | `cc-board`, `cc-inbox`, `cc-tasks`, `cc-status`, `cc-start`, `cc-handoff`, `cc-settings`, `cc-standup` | [digitaltracer/herdr-plugins](https://github.com/digitaltracer/herdr-plugins) (Command Center), patched | MIT |
 | `forge-*` (7) | own | |

@@ -48,6 +48,8 @@ const EDITORS = [
   { id: "nvim", name: "Neovim", cli: ["nvim"], tui: true, icon: "icons/nvim.svg" },
   { id: "hx", name: "Helix", cli: ["hx", "helix"], tui: true, icon: "icons/hx.svg" },
   { id: "vim", name: "Vim", cli: ["vim"], tui: true, icon: "icons/vim.svg" },
+  // herdr-coop patch: superfile, a file manager in a split.
+  { id: "spf", name: "superfile", cli: ["spf"], tui: true },
 ];
 const BY_ID = Object.fromEntries(EDITORS.map((e) => [e.id, e]));
 // The editors show this many, then scroll.
