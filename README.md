@@ -111,9 +111,9 @@ in a Herdr terminal labelled `coop.role=coordinator`.
 - Events: `coop watch` exits on the first thing to act on (a delegate's turn ended, a new task, a note), so the coordinator
   runs it as a background process that wakes it. `coop ls` refreshes the sidebar counts.
 - Cron: `hermes/scripts/coop-daily.sh` (a Hermes cron job without an agent) leaves one daily note with the sweep, the fleet
-  and the `tasks/todo.md` items no task cites yet (`coop scan`). The job lives in the profile's state, so on a new machine
-  create it once: `coopdinator cron create "0 9 * * *" --name coop-daily --script coop-daily.sh --no-agent --deliver local
-  --timezone Europe/Lisbon`. The Hermes gateway runs it.
+  and the `tasks/todo.md` items no task cites yet (`coop scan`). The job lives in the profile's state; the
+  `coopDaily` activation in `~/nix-config/home/dotfiles.nix` creates it (09:00 Europe/Lisbon) when it is missing. The
+  Hermes gateway runs it.
 
 `~/nix-config` links `coop` into `~/.local/bin` and the profile's `SOUL.md`, skill and `scripts/` into
 `~/.hermes/profiles/coopdinator`.
