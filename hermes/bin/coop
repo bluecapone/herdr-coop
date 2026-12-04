@@ -680,6 +680,9 @@ def main(argv=None):
 
     a = p.parse_args(argv)
     try:
+        # Delegates run with COOP_DELEGATE=1: they may file work and read the queue, never steer it.
+        if os.environ.get("COOP_DELEGATE") and a.cmd not in ("add", "ls", "scan", "note"):
+            raise CoopError(f"coop {a.cmd} is the coordinator's; a delegate writes its Report instead")
         a.fn(a)
     except CoopError as e:
         print(f"coop: {e}", file=sys.stderr)

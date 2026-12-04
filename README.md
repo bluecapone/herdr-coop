@@ -107,7 +107,8 @@ in a Herdr terminal labelled `coop.role=coordinator`.
   folder is the state; the file holds the request, a `## Brief` and the delegate's `## Report` (Questions for the user,
   Issues, Findings). Anyone files work by writing to `todo/`; only the coordinator moves files.
 - Delegates: `coop start` runs an interactive omp (`COOP_DELEGATE=1`) in the worktree `.wt/<slug>` on branch
-  `coop/<slug>`, at most three at once. You merge; `coop sweep` then moves the task to `done/`.
+  `coop/<slug>`, at most three at once. With `COOP_DELEGATE` set, `coop` only files and reads (`add`, `ls`, `scan`,
+  `note`). You merge; `coop sweep` then moves the task to `done/`.
 - Events: `coop watch` exits on the first thing to act on (a delegate's turn ended, a new task, a note), so the coordinator
   runs it as a background process that wakes it. `coop ls` refreshes the sidebar counts.
 - Cron: `hermes/scripts/coop-daily.sh` (a Hermes cron job without an agent) leaves one daily note with the sweep, the fleet
