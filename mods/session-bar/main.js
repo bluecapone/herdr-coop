@@ -33,7 +33,10 @@ function modelName(id) {
   return `${m[1][0].toUpperCase()}${m[1].slice(1).toLowerCase()}${m[2] ? ` ${m[2]}${m[3] ? `.${m[3]}` : ""}` : ""}`;
 }
 const windowLabel = (n) => (!n ? null : n >= 1_000_000 ? `${n / 1_000_000}M` : `${Math.round(n / 1000)}k`);
-const isClaude = (pane) => Boolean(pane && (pane.app === "claude-code" || pane.program?.key === "claude"));
+// herdr's program key names the agent a pane runs (claude-code is Claude Code's app name); null for a shell.
+const AGENTS = { omp: "Oh My Pi", pi: "Pi", claude: "Claude Code", agy: "Antigravity", grok: "Grok" };
+const agentOf = (pane) => (pane?.app === "claude-code" ? "claude" : pane?.program?.key && AGENTS[pane.program.key] ? pane.program.key : null);
+const isClaude = (pane) => agentOf(pane) === "claude";
 
 // Corners follow the shown layout's pane frame: square in a flush layout, rounded in a card one.
 function frameRadius() {
@@ -167,7 +170,7 @@ export default class SessionBar extends View {
 
   readInfo(cx) {
     const { terminal, pane } = where();
-    if (!terminal || terminal.includes("/") || !isClaude(pane)) { if (this.info || this.router) { this.info = null; this.router = null; cx.notify(); } return; }
+    if (!terminal || terminal.includes("/") || !agentOf(pane)) { if (this.info || this.router) { this.info = null; this.router = null; cx.notify(); } return; }
     cx.spawn(async (cx) => {
       let info = null, router = null;
       try { info = JSON.parse((await readTextFile(`${infoDir()}/${terminal}.json`)) ?? "null"); } catch {}
