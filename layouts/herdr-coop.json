@@ -312,39 +312,126 @@
       "resizable": false,
       "children": [
         {
-          "id": "tabs-row",
-          "type": "row",
-          "resizable": false,
+          "id": "tabs",
+          "type": "block",
           "size": {
             "px": 46
           },
-          "children": [
-            {
-              "id": "skillshare-toggle",
-              "type": "block",
-              "size": {
-                "px": 118
-              },
-              "content": {
-                "mod": "skillshare",
-                "props": {
-                  "role": "toggle",
-                  "side": "left"
+          "window_drag": true,
+          "content": {
+            "mod": "better-tabs",
+            "props": {
+              "newMenu": "open-with",
+              "buttons": [
+                {
+                  "id": "files",
+                  "label": "Files",
+                  "icon": "file",
+                  "when": {
+                    "node": "files"
+                  },
+                  "action": {
+                    "type": "panel",
+                    "container": "panel",
+                    "stack": "panel-body",
+                    "target": "files"
+                  }
+                },
+                {
+                  "id": "git",
+                  "label": "Git",
+                  "icon": "changes",
+                  "when": {
+                    "node": "changes"
+                  },
+                  "action": {
+                    "type": "panel",
+                    "container": "panel",
+                    "stack": "panel-body",
+                    "target": "changes"
+                  }
+                },
+                {
+                  "id": "search",
+                  "label": "Search",
+                  "icon": "mods/workspace-chrome/search.svg",
+                  "when": {
+                    "node": "search"
+                  },
+                  "action": {
+                    "type": "panel",
+                    "container": "panel",
+                    "stack": "panel-body",
+                    "target": "search"
+                  }
+                },
+                {
+                  "id": "editor",
+                  "label": "Editor",
+                  "icon": "file",
+                  "action": {
+                    "type": "command",
+                    "name": "pane.split",
+                    "args": {
+                      "direction": "right",
+                      "mod": "file-editor"
+                    }
+                  }
+                },
+                {
+                  "id": "map",
+                  "label": "Map",
+                  "icon": "mods/agenttrail/mark-dark.svg",
+                  "when": {
+                    "node": "agenttrail"
+                  },
+                  "action": {
+                    "type": "panel",
+                    "container": "panel",
+                    "stack": "panel-body",
+                    "target": "agenttrail"
+                  }
+                },
+                {
+                  "id": "markdown",
+                  "label": "Markdown",
+                  "icon": "file",
+                  "action": {
+                    "type": "command",
+                    "name": "mod.open",
+                    "args": {
+                      "name": "markdown-panel"
+                    }
+                  }
+                },
+                {
+                  "id": "forge",
+                  "label": "Forge",
+                  "icon": "mods/forge-window/forge.svg",
+                  "action": {
+                    "type": "command",
+                    "name": "mod.open",
+                    "args": {
+                      "name": "forge-window"
+                    }
+                  }
+                },
+                {
+                  "id": "skillshare",
+                  "label": "Skillshare",
+                  "icon": "mods/skillshare/mark.svg",
+                  "iconColor": true,
+                  "action": {
+                    "type": "command",
+                    "name": "layout.toggle",
+                    "args": {
+                      "id": "skillshare-panel"
+                    }
+                  }
                 }
-              }
-            },
-            {
-              "id": "tabs",
-              "type": "block",
-              "window_drag": true,
-              "content": {
-                "mod": "tabs-names"
-              },
-              "size": {
-                "weight": 1
-              }
+              ]
             }
-          ]
+          }
         },
         {
           "id": "work-body",
@@ -448,6 +535,13 @@
                               }
                             }
                           }
+                        },
+                        {
+                          "id": "agenttrail",
+                          "type": "block",
+                          "content": {
+                            "mod": "agenttrail"
+                          }
                         }
                       ]
                     }
@@ -462,25 +556,6 @@
                 "width": 1,
                 "color": "border"
               }
-            },
-            {
-              "id": "agenttrail-panel",
-              "type": "column",
-              "hidden": true,
-              "size": {
-                "px": 420
-              },
-              "min": 300,
-              "max": 900,
-              "children": [
-                {
-                  "id": "agenttrail",
-                  "type": "block",
-                  "content": {
-                    "mod": "agenttrail"
-                  }
-                }
-              ]
             },
             {
               "id": "skillshare-panel",
@@ -509,8 +584,7 @@
               },
               "children": []
             }
-          ],
-          "gap": 8
+          ]
         },
         {
           "id": "status-row",
@@ -594,6 +668,14 @@
   ],
   "toast": "toast-names",
   "floating": [
+    {
+      "id": "pluck",
+      "content": {
+        "mod": "pluck"
+      },
+      "edge": "bottom",
+      "align": "end"
+    },
     {
       "id": "better-alerts",
       "content": {
