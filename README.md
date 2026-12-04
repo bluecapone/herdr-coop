@@ -7,7 +7,8 @@ layout, with [Better Tabs](https://github.com/munza/herdr-mods) as the tab bar a
 
 **Left of the tabs:** a **Map** button (`coop-tab-button`) opens Agenttrail Map in a tab of its own, or goes to
 the space's Map tab if there is one. The tab has `autostart`: when Map isn't running for the repo it follows, it
-starts it once in a tab in the background (`npx -y agenttrail@0.4.1 <repo> --no-open`).
+starts it once, hidden (`hc run`, no tab; `npx -y agenttrail@0.4.1 <repo> --no-open`), and closing the Map tab
+ends the Maps it started.
 
 **Tab bar:** `better-tabs` in place of `tabs-names`, with these buttons:
 

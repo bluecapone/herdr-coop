@@ -4,7 +4,7 @@
 
 import { View, div, svg, image, PathBuilder } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { appHome, exec, focused, home, layout, nextCommand, panes, props, run, settings, setShared, shared, spaces } from "herdr";
+import { appHome, exec, focused, hc, home, layout, nextCommand, panes, props, run, settings, setShared, shared, spaces } from "herdr";
 import * as fs from "fs/promises";
 import { Feed, POLL_MS, PORT_BASE, focusFolder, repoName } from "./feed.js";
 import { REGION_HEAD, REGION_X, REGION_Y, ago, boardEdges, boardLayout, cardAgents, cardAge, cardCommits, cardLine, hostOf, inferredNote, kids, liveCard, openingCard, statusLabel, taskDetails, taskIsOpen, touched } from "./graph.js";
@@ -73,8 +73,11 @@ export default class AgenttrailMap extends View {
     this.starting = new Set();
     // herdr-coop patch: props.autostart starts Map once per repo when it isn't running there,
     // in an unfocused tab, so the Map tab that asked stays in front.
+    // In such a copy Map runs hidden (`hc run`, no Herdr labels: no tab shows it), and closing
+    // the copy (its tab) ends the Maps it started.
     this.autostart = Boolean(p.autostart);
     this.autoStarted = new Set();
+    this.hidden = new Set(); // addresses of the Maps this copy started
     this.feed = new Feed({ fetch: (url) => fetch(url), sleep: (ms) => this.sleep(ms), root: gitRoot, folder: () => this.here(), base: p.portBase ?? PORT_BASE, port: p.port ?? null, eager: () => this.starting.size > 0 });
     cx.spawn(async (cx) => {
       this.sleep = (ms) => cx.sleep(ms);
@@ -129,7 +132,8 @@ export default class AgenttrailMap extends View {
   // Map outlives this view in a terminal of its own.
   startMap(repo, cx) {
     this.starting.add(repo);
-    run("terminal.open", { argv: [...this.command, repo, "--no-open"], folder: repo, place: "tab", name: "Agenttrail Map" });
+    if (this.autostart) this.startHidden(repo); // herdr-coop patch
+    else run("terminal.open", { argv: [...this.command, repo, "--no-open"], folder: repo, place: "tab", name: "Agenttrail Map" });
     this.wake?.();
     cx.notify();
     cx.spawn(async (cx) => {
@@ -144,14 +148,26 @@ export default class AgenttrailMap extends View {
     const s = this.feed.state, repo = s.repo;
     if (!this.autostart || s.kind !== "off" || !repo || this.starting.has(repo) || this.autoStarted.has(repo)) return;
     this.autoStarted.add(repo);
-    this.starting.add(repo);
-    run("tab.new", { name: "Agenttrail Map", argv: [...this.command, repo, "--no-open"], folder: repo, focus: false });
-    cx.notify();
-    cx.spawn(async (cx) => {
-      await cx.sleep(START_WAIT_MS);
-      this.starting.delete(repo);
-      cx.notify();
-    });
+    this.startMap(repo, cx);
+  }
+
+  // herdr-coop patch: a Map terminal Herdr doesn't show, remembered so close() can end it.
+  async startHidden(repo) {
+    try {
+      const r = await hc(["run", "--json", "--bg", "--no-parent", "--no-notify", "--cwd", repo,
+        "--label", `agenttrail.map=${repo}`, "--", ...this.command, repo, "--no-open"]);
+      const address = JSON.parse(r.stdout)?.address;
+      if (address && this.closed) run("terminal.kill", { terminal: address }); // the tab closed while it started
+      else if (address) this.hidden.add(address);
+    } catch {}
+  }
+
+  // herdr-coop patch: closing the tab (or quitting) ends the Maps this copy started.
+  // terminal.kill, not hc(["kill"]): a command goes out at once, an hc() started here is cut off.
+  async close(_cx) {
+    this.closed = true;
+    for (const terminal of this.hidden) run("terminal.kill", { terminal });
+    this.hidden.clear();
   }
 
   isLive() {
