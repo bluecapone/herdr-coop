@@ -49,7 +49,7 @@ const EDITORS = [
   { id: "hx", name: "Helix", cli: ["hx", "helix"], tui: true, icon: "icons/hx.svg" },
   { id: "vim", name: "Vim", cli: ["vim"], tui: true, icon: "icons/vim.svg" },
   // herdr-coop patch: superfile, a file manager in a split.
-  { id: "spf", name: "superfile", cli: ["spf"], tui: true },
+  { id: "spf", name: "superfile", cli: ["spf"], tui: true, picture: "mods/open-with/spf.svg" },
 ];
 const BY_ID = Object.fromEntries(EDITORS.map((e) => [e.id, e]));
 // The editors show this many, then scroll.
@@ -170,7 +170,7 @@ export default class OpenWith extends View {
   // An editor as a Menu item: its app's picture, its own icon, or its letter; one that cannot open a remote folder is dim and says so.
   item(e, i, sel) {
     const ok = this.canOpen(e);
-    const picture = this.icons[e.id] ?? null;
+    const picture = this.icons[e.id] ?? e.picture ?? null; // herdr-coop patch: e.picture, a logo kept in colour
     return {
       picture, icon: picture ? null : e.icon ?? null, letter: picture || e.icon ? null : e.name[0], tone: TILE_TONES[EDITORS.indexOf(e) % TILE_TONES.length],
       label: e.name, hint: !ok ? (e.builtin ? "no panel in this layout" : "local only") : i < 9 ? String(i + 1) : null,
