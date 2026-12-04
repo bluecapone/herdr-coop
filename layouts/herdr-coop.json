@@ -426,20 +426,6 @@
                       }
                     },
                     {
-                      "id": "automations",
-                      "label": "Automations",
-                      "icon": "mods/automations/automations.svg",
-                      "when": {
-                        "node": "automations"
-                      },
-                      "action": {
-                        "type": "panel",
-                        "container": "panel",
-                        "stack": "panel-body",
-                        "target": "automations"
-                      }
-                    },
-                    {
                       "id": "browser",
                       "label": "Browser",
                       "icon": "mods/coop-button/globe.svg",
@@ -613,13 +599,6 @@
                             "props": {
                               "panel": true
                             }
-                          }
-                        },
-                        {
-                          "id": "automations",
-                          "type": "block",
-                          "content": {
-                            "mod": "automations"
                           }
                         }
                       ]
