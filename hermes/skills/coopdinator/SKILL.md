@@ -59,7 +59,7 @@ From the worktree, not from the Report:
 
 ## Talking to delegates
 
-- `hc send <terminal> "<text>"` types and submits. Only send while the delegate is not working (`hc send --if idle`), unless answering a blocked dialog.
+- `hc send <terminal> "<text>"` types and submits. Never send while its status is `working` (check with `hc get <terminal> --json`); `done` and `idle` both mean its turn ended. `--if idle` would refuse a `done` delegate, so don't use it. A `blocked` delegate is waiting on a dialog: send with `--force` only to answer it.
 - `hc read <terminal> --lines N` shows its screen and history.
 - Write to them in English, plainly, with absolute paths.
 

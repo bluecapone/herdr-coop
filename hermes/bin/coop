@@ -296,6 +296,8 @@ def launch(repo: Path, slug: str, argv_extra: list[str]) -> dict:
             "--label", "coop.kind=delegate", "--label", f"coop.repo={repo}", "--label", f"coop.slug={slug}", "--cwd", str(wt)]
     if coord:
         args += ["--parent", coord["address"]]
+    else:
+        args += ["--no-parent"]
     return hc(*args, "env", "COOP_DELEGATE=1", "omp", *argv_extra)
 
 
