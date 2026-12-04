@@ -8,18 +8,18 @@ import { leadPanes, title } from "./tab-names.js";
 import { headerButton, initNewMenu, loadPrograms, newMenu } from "./new-agent.js";
 import { OTHER_TABS_GROUP, continued, otherTabs, splitTabs, tabRow, tabsSection, treeLines } from "./other-tabs.js";
 import { LABEL, palette, indexOf, nextIndex } from "./colors.js";
-import { agentsWithWaitingAsIdle, waitingAsIdle } from "./waiting.js";
 import { v_flex, h_flex, InputState, Input, ScrollHandle } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, run, hc, theme, settings, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout } from "herdr";
 
 // What the inbox plugin reports on a session's terminal: why the agent stopped,
-// then the Asks, Finds and PRs counts. The colors are the inbox's own, for dark
-// and light appearances.
+// then the Asks, Finds and PRs counts; on the coopdinator's terminal, the tasks
+// waiting in todo/. The colors are the inbox's own, for dark and light appearances.
 const INBOX_COUNTS = [
   ["inbox.stop", "#ffa3b0", "#a5293d"],
   ["inbox.needs-you", "#ffc107", "#745417"],
   ["inbox.findings", "#cab0ff", "#7b00e8"],
   ["inbox.prs", "#8cc8c0", "#006363"],
+  ["coop.todo", "#8cc8c0", "#006363"],
 ];
 
 function find(node, id) {
@@ -45,10 +45,9 @@ function toggleSidebar() {
 
 const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
 // A sub-agent without a pane isn't in agents(): its raw word, error counting as
-// blocked and a declared waiter as idle. It's never done: it reports to its
-// parent, and the parent's done is the news.
+// blocked. It's never done: it reports to its parent, and the parent's done is the news.
 const kidStatus = (k, listed) => {
-  const s = listed.get(k.address) ?? waitingAsIdle(k.status, k);
+  const s = listed.get(k.address) ?? k.status;
   return s === "error" ? "blocked" : s === "done" ? "idle" : s;
 };
 // Something waits on the user: a question or stop reason from the inbox plugin, a blocked or
@@ -171,7 +170,7 @@ export default class Agents extends View {
   // of its own, unless it's pinned.
   ordered(all, collapsed) {
     const byPriority = sortOf().id === "priority";
-    const every = agentsWithWaitingAsIdle(agents(), all);
+    const every = agents();
     const nested = new Set(collapsed ? [] : every.flatMap((a) => this.tree(all, a.address).map((s) => s.t.address)));
     let list = every.filter((a) => a.pinned || !nested.has(a.address));
     const urgency = new Map(list.map((a) => [a.address, Math.max(this.rank(a), ...this.tree(all, a.address).map((s) => RANK[kidStatus(s.t, this.listed)] ?? 0))]));
@@ -218,7 +217,7 @@ export default class Agents extends View {
 
   // The jumper's rows: top-level agents in the list's order, matching the typed filter.
   jumpRows(all) {
-    this.listed = new Map(agentsWithWaitingAsIdle(agents(), all).map((a) => [a.address, a.status]));
+    this.listed = new Map(agents().map((a) => [a.address, a.status]));
     const { list, nested } = this.ordered(all, false);
     const top = list.filter((a) => !nested.has(a.address));
     const names = this.names(top);
@@ -514,7 +513,7 @@ export default class Agents extends View {
     const sort = sortOf();
     const byPriority = sort.id === "priority";
     const all = terminals();
-    const every = agentsWithWaitingAsIdle(agents(), all);
+    const every = agents();
     this.listed = new Map(every.map((a) => [a.address, a.status]));
     this.migratePins(all);
     this.colorOf = this.ensureColors(every);
@@ -645,7 +644,7 @@ export default class Agents extends View {
           }))
         .on_mouse_down("right", (_e, cx) => {
           cx.stop_propagation();
-          openOverlay({ mod: "coordinator-agents", kind: "popup", at: "pointer", width: 168, height: 235, props: { agentMenu: a.address } });
+          openOverlay({ mod: "coopdinator-agents", kind: "popup", at: "pointer", width: 168, height: 235, props: { agentMenu: a.address } });
         })
         .child(div().id(`agent-fold-${a.address}`)
           .when(subs.length > 0, el => el
@@ -733,7 +732,7 @@ export default class Agents extends View {
                 .text_size(11)
                 .text_color(t.dim)
                 .hover((s) => s.text_color(t.foreground))
-                .on_click(() => openOverlay({ mod: "coordinator-agents", kind: "popup", at: "pointer", width: 200, height: 140, props: { sortMenu: true } }))
+                .on_click(() => openOverlay({ mod: "coopdinator-agents", kind: "popup", at: "pointer", width: 200, height: 140, props: { sortMenu: true } }))
                 .tooltip(`Sort agents: ${sort.label}`)
                 .child(svg(`mods/workspace-chrome/${sort.icon}.svg`).size(14)),
             )),

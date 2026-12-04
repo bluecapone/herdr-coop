@@ -44,7 +44,7 @@ export async function openNewMenu(view) {
   if (programs.length) view.programs = programs;
   const programsHeight = programs.length ? programs.length * ROW_HEIGHT : EMPTY_NOTE_HEIGHT;
   const height = 20 + NAME_FIELD_HEIGHT + 2 * SECTION_HEIGHT + localSpaces().length * ROW_HEIGHT + programsHeight;
-  openOverlay({ mod: "coordinator-agents", kind: "popup", at: "pointer", width: 220, height, props: { newMenu: { programs } } });
+  openOverlay({ mod: "coopdinator-agents", kind: "popup", at: "pointer", width: 220, height, props: { newMenu: { programs } } });
 }
 
 export function newMenu(t, view) {

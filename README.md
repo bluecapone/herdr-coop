@@ -36,10 +36,11 @@ and Claude usage are off (Linear, Slack and the standup are headless `claude -p`
 the macOS Keychain). Patches, marked `herdr-coop patch`: `xdg-open` and `wl-copy` off macOS, and omp's question read
 from inside its prompt box rather than its footer.
 
-**Agents list:** `coordinator-agents` in place of Power Tools' `mark-agents-unread` (no unread marks): pinned
+**Agents list:** `coopdinator-agents` in place of Power Tools' `mark-agents-unread` (no unread marks): pinned
 agents first in the order you drag them, their sub-agents nested under them, a colour per agent (right-click: Pin,
 Color; kept on the terminal as the `herdr.color` label), tabs without an agent under "n tabs" / "Other tabs", and a +
-that starts an agent in a chosen space. Its inbox counts need petekp's `inbox` Claude Code plugin (not installed);
+that starts an agent in a chosen space. Its counts come from terminal labels: a coopdinator delegate's open questions
+and findings, the coopdinator's tasks in todo/ (see below), or petekp's `inbox` Claude Code plugin (not installed);
 its Cmd-K jumper has no key here, and the tab bar never hides (no `tabBarBlock` prop).
 
 **Sidebar, above the footer:** a "Power Tools Settings" row opens that dialog (`coop-button`, this repo's own
@@ -70,7 +71,7 @@ Copies, not forks: update them from their source.
 | `filetree`, `file-icons`, `ci-dash`, `session-bar` | [cybertron288/herdr-mods](https://github.com/cybertron288/herdr-mods) | MIT |
 | `cc-board`, `cc-inbox`, `cc-tasks`, `cc-status`, `cc-start`, `cc-handoff`, `cc-settings`, `cc-standup` | [digitaltracer/herdr-plugins](https://github.com/digitaltracer/herdr-plugins) (Command Center), patched | MIT |
 | `forge-*` (7) | own | |
-| `coordinator-agents` | [petekp/coordinator](https://github.com/petekp/coordinator) `herdr/` @ f4557f1, unchanged | MIT |
+| `coopdinator-agents` | [petekp/coordinator](https://github.com/petekp/coordinator) `herdr/` @ f4557f1, without its fleet-watcher idle rule, plus the `coop.todo` count | MIT |
 | `coop-button`, `coop-tab-button`, `coop-center-toggle`, `coop-prompts` | own (`coop-center-toggle`'s icons are Command Center's) | |
 
 `better-icons` isn't in the layout: only munza's `better-files` reads it. `file-icons` isn't either, but `filetree` draws its icons from `mods/file-icons/icons/`.
@@ -96,12 +97,31 @@ herdr-app do layout.switch '{"name":"herdr-coop"}'
 
 `ctrl-shift-l` switches back to another layout.
 
+## coopdinator
+
+A coordinator for a fleet of omp delegates. The coordinator is Hermes (profile `coopdinator`, `hermes/profile/SOUL.md`
+and the skill `hermes/skills/coopdinator`); its tool is `hermes/bin/coop` (Python, standard library). `coop up` starts it
+in a Herdr terminal labelled `coop.role=coordinator`.
+
+- Queue: each registered repo (`coop repo add <path>`) keeps `.agent/tasks/{todo,doing,review,done}/<slug>.md`. The
+  folder is the state; the file holds the request, a `## Brief` and the delegate's `## Report` (Questions for the user,
+  Issues, Findings). Anyone files work by writing to `todo/`; only the coordinator moves files.
+- Delegates: `coop start` runs an interactive omp (`COOP_DELEGATE=1`) in the worktree `.wt/<slug>` on branch
+  `coop/<slug>`, at most three at once. You merge; `coop sweep` then moves the task to `done/`.
+- Events: `coop watch` exits on the first thing to act on (a delegate's turn ended, a new task, a note), so the coordinator
+  runs it as a background process that wakes it. `coop ls` refreshes the sidebar counts.
+- Cron: `hermes/scripts/coop-daily.sh` (a Hermes cron job without an agent) leaves one daily note with the sweep, the fleet
+  and the `tasks/todo.md` items no task cites yet (`coop scan`).
+
+`~/nix-config` links `coop` into `~/.local/bin` and the profile's `SOUL.md`, skill and `scripts/` into
+`~/.hermes/profiles/coopdinator`.
+
 ## Updating the layout
 
 `layouts/herdr-coop.json` was generated from `herdr-powertools.json`. When Power Tools changes its layout,
 redo the same edits: `tabs` block → `better-tabs` with the buttons above, wrapped in `tabs-row` after the `map-button` block,
 a hidden `skillshare-panel` column after `sheet`,
-a 28 px `prompts-row` (`coop-prompts`) before `status-row`, a 36 px `powertools-settings-button` block (`coop-button`) above `sidebar-footer`, the `agents` block's mod → `coordinator-agents`, and the `pluck` and `better-alerts` floats.
+a 28 px `prompts-row` (`coop-prompts`) before `status-row`, a 36 px `powertools-settings-button` block (`coop-button`) above `sidebar-footer`, the `agents` block's mod → `coopdinator-agents`, and the `pluck` and `better-alerts` floats.
 
 ## Claude limits in the usage widget
 

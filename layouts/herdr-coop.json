@@ -296,7 +296,7 @@
               },
               "min": 90,
               "content": {
-                "mod": "coordinator-agents"
+                "mod": "coopdinator-agents"
               }
             }
           ]

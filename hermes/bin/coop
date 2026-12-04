@@ -1,0 +1,660 @@
+#!/usr/bin/env python3
+"""coop: the coopdinator's task queue and delegate fleet.
+
+Each registered repo keeps its tasks in <repo>/.agent/tasks/{todo,doing,review,done}/<slug>.md:
+the folder is the state, the file holds the request, a "## Brief" and the delegate's "## Report".
+A delegate is an interactive omp in a Herdr terminal (labels coop.repo, coop.slug), working in
+the worktree <repo>/.wt/<slug> on branch coop/<slug>. The coordinator is the terminal labelled
+coop.role=coordinator (Hermes, profile coopdinator).
+"""
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+STATES = ("todo", "doing", "review", "done")
+CAP = 3  # delegates in doing/ at once, across repos
+QUIET_SECONDS = 24 * 3600  # an idle delegate older than this is ended by sweep (its session stays resumable)
+POLL_SECONDS = 3
+SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
+TASK_FILE = re.compile(r"^([a-z0-9][a-z0-9-]{0,31})\.md$")
+STATE_DIR = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "coopdinator"
+REPOS = STATE_DIR / "repos.json"
+SNAPSHOT = STATE_DIR / "snapshot.json"
+EVENTS = STATE_DIR / "events.jsonl"
+NOTES = STATE_DIR / "notes"
+EXCLUDES = (".agent/", ".wt/")
+
+
+class CoopError(Exception):
+    pass
+
+
+# ---------- files ----------
+
+def write_atomic(path: Path, text: str) -> None:
+    """Writers never leave a half-written task file: temp name in the same folder, then rename."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.parent / f".{path.name}.tmp-{os.getpid()}"
+    tmp.write_text(text)
+    os.replace(tmp, path)
+
+
+def load_json(path: Path, default):
+    try:
+        return json.loads(path.read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        return default
+
+
+def sections(text: str) -> list[tuple[str, str]]:
+    """Splits a task file into (heading, body) by level-2 headings; the request is heading ''."""
+    out, head, body = [], "", []
+    for line in text.splitlines(keepends=True):
+        if line.startswith("## "):
+            out.append((head, "".join(body)))
+            head, body = line[3:].strip(), []
+        else:
+            body.append(line)
+    out.append((head, "".join(body)))
+    return out
+
+
+def set_section(text: str, name: str, body: str) -> str:
+    """Replaces section `name`, or adds it before the Report (the Brief) or at the end."""
+    parts = sections(text)
+    new = (name, body.strip("\n") + "\n\n")
+    names = [h.lower() for h, _ in parts]
+    if name.lower() in names:
+        parts[names.index(name.lower())] = new
+    elif name.lower() != "report" and "report" in names:
+        parts.insert(names.index("report"), new)
+    else:
+        if parts[-1][1] and not parts[-1][1].endswith("\n\n"):
+            parts[-1] = (parts[-1][0], parts[-1][1].rstrip("\n") + "\n\n")
+        parts.append(new)
+    return "".join(("" if not h else f"## {h}\n") + b for h, b in parts).rstrip("\n") + "\n"
+
+
+def report_counts(text: str) -> dict[str, int]:
+    """Bullets under the Report's ### Questions for the user / Issues / Findings, '- none' not counted."""
+    report = next((b for h, b in sections(text) if h.lower() == "report"), "")
+    counts, current = {"questions": 0, "issues": 0, "findings": 0}, None
+    for line in report.splitlines():
+        if line.startswith("### "):
+            title = line[4:].strip().lower()
+            current = next((k for k in counts if title.startswith(k)), None)
+        elif current and re.match(r"^\s*[-*] ", line) and not re.match(r"^\s*[-*] +none\.?\s*$", line, re.I):
+            counts[current] += 1
+    return counts
+
+
+# ---------- git ----------
+
+def git(repo: Path, *args: str, check=True) -> str:
+    r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
+    if check and r.returncode != 0:
+        raise CoopError(f"git {' '.join(args)}: {r.stderr.strip()}")
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
+def default_branch(repo: Path) -> str:
+    head = git(repo, "symbolic-ref", "--short", "refs/remotes/origin/HEAD", check=False)
+    if head:
+        return head.removeprefix("origin/")
+    for name in ("main", "master"):
+        if git(repo, "rev-parse", "--verify", "--quiet", f"refs/heads/{name}", check=False):
+            return name
+    raise CoopError(f"{repo}: no origin/HEAD, main or master")
+
+
+def merged(repo: Path, slug: str, base: str) -> bool:
+    """coop/<slug> got commits and they are in the default branch, locally or on origin (merged on the forge).
+    A branch nobody committed to is an ancestor of the default branch too, so its reflog must show a commit."""
+    branch = f"refs/heads/coop/{slug}"
+    if not git(repo, "rev-parse", "--verify", "--quiet", branch, check=False):
+        return False
+    if len(git(repo, "log", "-g", "--format=%H", branch, check=False).splitlines()) < 2:
+        return False
+    git(repo, "fetch", "--quiet", "origin", base, check=False)
+    for target in (f"refs/heads/{base}", f"refs/remotes/origin/{base}"):
+        if not git(repo, "rev-parse", "--verify", "--quiet", target, check=False):
+            continue
+        r = subprocess.run(["git", "-C", str(repo), "merge-base", "--is-ancestor", branch, target])
+        if r.returncode == 0:
+            return True
+    return False
+
+
+def ensure_excluded(repo: Path) -> None:
+    exclude = Path(git(repo, "rev-parse", "--git-path", "info/exclude"))
+    if not exclude.is_absolute():
+        exclude = repo / exclude
+    lines = exclude.read_text().splitlines() if exclude.exists() else []
+    missing = [e for e in EXCLUDES if e not in lines]
+    if missing:
+        write_atomic(exclude, "\n".join(lines + missing) + "\n")
+
+
+# ---------- hc ----------
+
+def hc(*args: str, check=True):
+    r = subprocess.run(["hc", args[0], "--json", *args[1:]], capture_output=True, text=True)
+    out = r.stdout.strip()
+    data = json.loads(out) if out.startswith(("{", "[")) else out
+    if check and (r.returncode != 0 or (isinstance(data, dict) and "error" in data)):
+        msg = data["error"].get("message") if isinstance(data, dict) and "error" in data else (r.stderr or out)
+        raise CoopError(f"hc {args[0]}: {msg}")
+    return data
+
+
+def labelled(label: str) -> list[dict]:
+    """Live terminals carrying `label`, each with its labels (hc ls leaves them out)."""
+    return [{**t, "labels": hc("get", t["address"]).get("labels") or {}}
+            for t in hc("ls", "--label", label)["terminals"] if t.get("state", "live") == "live"]
+
+
+def delegates() -> dict[tuple[str, str], dict]:
+    """Live delegate terminals by (repo, slug)."""
+    out = {}
+    for t in labelled("coop.kind=delegate"):
+        if t["labels"].get("coop.slug") and t["labels"].get("coop.repo"):
+            out[(t["labels"]["coop.repo"], t["labels"]["coop.slug"])] = t
+    return out
+
+
+def coordinator() -> dict | None:
+    return next(iter(labelled("coop.role=coordinator")), None)
+
+
+def set_labels(term: dict, wanted: dict[str, str]) -> None:
+    """Only writes labels that changed; an empty value removes one."""
+    have = term.get("labels") or {}
+    diff = [f"{k}={v}" for k, v in wanted.items() if (have.get(k) or "") != v]
+    if diff:
+        hc("label", term["address"], *diff, check=False)
+
+
+# ---------- repos and tasks ----------
+
+def repos() -> list[Path]:
+    return [Path(p) for p in load_json(REPOS, [])]
+
+
+def resolve_repo(arg: str) -> Path:
+    path = Path(arg).expanduser()
+    if path.is_dir():
+        path = Path(git(path.resolve(), "rev-parse", "--show-toplevel"))
+    for r in repos():
+        if r == path or r.name == arg:
+            return r
+    raise CoopError(f"{arg}: not a registered repo (coop repo add <path>)")
+
+
+def tasks_dir(repo: Path) -> Path:
+    return repo / ".agent" / "tasks"
+
+
+def task_files(repo: Path, state: str) -> list[Path]:
+    d = tasks_dir(repo) / state
+    return sorted(p for p in d.iterdir() if TASK_FILE.match(p.name)) if d.is_dir() else []
+
+
+def locate(repo: Path, slug: str) -> tuple[str, Path] | None:
+    for state in STATES:
+        p = tasks_dir(repo) / state / f"{slug}.md"
+        if p.exists():
+            return state, p
+    return None
+
+
+def find_task(repo: Path, slug: str) -> tuple[str, Path]:
+    found = locate(repo, slug)
+    if not found:
+        raise CoopError(f"{repo.name}/{slug}: no such task")
+    return found
+
+
+def check_slug(slug: str) -> str:
+    if not SLUG.match(slug):
+        raise CoopError(f"{slug}: slug must match {SLUG.pattern}")
+    return slug
+
+
+def refuse_if_working(repo: Path, slug: str) -> dict | None:
+    term = delegates().get((str(repo), slug))
+    if term and term.get("status") == "working":
+        raise CoopError(f"{repo.name}/{slug}: its delegate {term['address']} is working; wait until it stops")
+    return term
+
+
+def move(repo: Path, slug: str, to: str) -> Path:
+    state, path = find_task(repo, slug)
+    if state == to:
+        return path
+    dest = tasks_dir(repo) / to / path.name
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    os.replace(path, dest)
+    if to == "done":
+        mark_source_done(repo, dest)
+    return dest
+
+
+SOURCE = re.compile(r"^Source: tasks/todo\.md: (.+)$", re.M)
+OPEN_ITEM = re.compile(r"^(\s*[-*] )\[ \] (.*?)(\s*)$")
+
+
+def mark_source_done(repo: Path, task: Path) -> None:
+    """A task filed from tasks/todo.md cites its item on a 'Source: tasks/todo.md: <item>' line."""
+    m = SOURCE.search(task.read_text())
+    todo = repo / "tasks" / "todo.md"
+    if not m or not todo.exists():
+        return
+    item, lines, hit = m.group(1).strip(), todo.read_text().splitlines(keepends=True), False
+    for i, line in enumerate(lines):
+        mm = OPEN_ITEM.match(line)
+        if mm and mm.group(2).strip() == item:
+            lines[i] = f"{mm.group(1)}[x] {mm.group(2)}{mm.group(3)}"
+            hit = True
+            break
+    if hit:
+        write_atomic(todo, "".join(lines))
+    else:
+        print(f"warning: '{item}' not found unchecked in {todo}", file=sys.stderr)
+
+
+def doing_count() -> int:
+    return sum(len(task_files(r, "doing")) for r in repos())
+
+
+# ---------- delegate launch ----------
+
+PROMPT = """You are a coopdinator delegate. Your task file is {task} (absolute path): it holds the request and a "## Brief". Read it first.
+
+Work in this worktree, {wt}, on branch coop/{slug}. Commit your work on that branch. Never push, merge, or touch {base}: the user merges.
+
+When you finish, or when you need an answer from the user, write a "## Report" section at the end of {task} (replace an older Report), with exactly these subsections, one "- " bullet per item and "- none" when empty:
+### Questions for the user
+### Issues
+### Findings
+Say there what you verified and how. Write the file under a temporary name in the same folder and rename it over {task}. Never move or rename task files.
+
+Do not use the ask tool. Put questions under "Questions for the user" and end your turn: the coordinator answers in this terminal.
+
+Work you find outside this task: file it as a new task, {todo}/<new-slug>.md (lowercase letters, digits and hyphens), with the request in plain prose, written under a temporary name and renamed into place."""
+
+
+def launch(repo: Path, slug: str, argv_extra: list[str]) -> dict:
+    coord = coordinator()
+    wt = repo / ".wt" / slug
+    args = ["run", "--bg", "--name", slug, "--outlive-parent",
+            "--label", "coop.kind=delegate", "--label", f"coop.repo={repo}", "--label", f"coop.slug={slug}", "--cwd", str(wt)]
+    if coord:
+        args += ["--parent", coord["address"]]
+    return hc(*args, "env", "COOP_DELEGATE=1", "omp", *argv_extra)
+
+
+def cmd_start(a):
+    repo, slug = resolve_repo(a.repo), check_slug(a.slug)
+    state, task = find_task(repo, slug)
+    if state != "todo":
+        raise CoopError(f"{repo.name}/{slug} is in {state}/, not todo/")
+    if not any(h.lower() == "brief" for h, _ in sections(task.read_text())):
+        raise CoopError(f"{repo.name}/{slug}: write its Brief first (coop brief)")
+    if doing_count() >= CAP:
+        raise CoopError(f"{CAP} tasks already in doing/; finish or park one first")
+    if (str(repo), slug) in delegates():
+        raise CoopError(f"{repo.name}/{slug}: a delegate terminal already exists")
+    base = default_branch(repo)
+    ensure_excluded(repo)
+    wt = repo / ".wt" / slug
+    if not wt.exists():
+        has_branch = git(repo, "rev-parse", "--verify", "--quiet", f"refs/heads/coop/{slug}", check=False)
+        git(repo, "worktree", "add", *([str(wt), f"coop/{slug}"] if has_branch else ["-b", f"coop/{slug}", str(wt), base]))
+    task = move(repo, slug, "doing")
+    prompt = PROMPT.format(task=task, wt=wt, slug=slug, base=base, todo=tasks_dir(repo) / "todo")
+    try:
+        t = launch(repo, slug, [prompt])
+    except CoopError:
+        move(repo, slug, "todo")
+        raise
+    log_event({"kind": "started", "repo": str(repo), "slug": slug, "terminal": t.get("address")})
+    print(f"{repo.name}/{slug}: delegate {t.get('address')} in {wt}")
+
+
+def cmd_resume(a):
+    repo, slug = resolve_repo(a.repo), check_slug(a.slug)
+    state, task = find_task(repo, slug)
+    if (str(repo), slug) in delegates():
+        raise CoopError(f"{repo.name}/{slug}: its delegate is alive; talk to it with hc send")
+    wt = repo / ".wt" / slug
+    if not wt.exists():
+        raise CoopError(f"{wt}: no worktree to resume in")
+    if state != "doing":
+        if doing_count() >= CAP:
+            raise CoopError(f"{CAP} tasks already in doing/")
+        task = move(repo, slug, "doing")
+    msg = a.message or f"Resumed by the coordinator. Your task file is now {task}. Re-read it and carry on; rewrite the Report when you stop."
+    t = launch(repo, slug, ["--continue", msg])
+    log_event({"kind": "resumed", "repo": str(repo), "slug": slug, "terminal": t.get("address")})
+    print(f"{repo.name}/{slug}: delegate {t.get('address')} resumed")
+
+
+def end_delegate(term: dict) -> None:
+    hc("kill", term["address"], check=False)
+    hc("rm", term["address"], check=False)
+
+
+def cmd_end(a):
+    repo, slug = resolve_repo(a.repo), check_slug(a.slug)
+    term = refuse_if_working(repo, slug)
+    if not term:
+        raise CoopError(f"{repo.name}/{slug}: no live delegate")
+    end_delegate(term)
+    print(f"{repo.name}/{slug}: delegate {term['address']} ended; coop resume brings its session back")
+
+
+# ---------- queue commands ----------
+
+def cmd_repo(a):
+    if a.action == "ls":
+        for r in repos():
+            print(r)
+        return
+    repo = Path(git(Path(a.path).expanduser().resolve(), "rev-parse", "--show-toplevel"))
+    if a.action == "add":
+        for s in STATES:
+            (tasks_dir(repo) / s).mkdir(parents=True, exist_ok=True)
+        ensure_excluded(repo)
+        default_branch(repo)
+        known = [str(r) for r in repos()]
+        if str(repo) not in known:
+            write_atomic(REPOS, json.dumps(known + [str(repo)], indent=2) + "\n")
+        print(f"{repo}: registered")
+    else:
+        write_atomic(REPOS, json.dumps([str(r) for r in repos() if r != repo], indent=2) + "\n")
+        print(f"{repo}: unregistered (its .agent/tasks stay)")
+
+
+def read_text_arg(words: list[str]) -> str:
+    text = " ".join(words) if words and words != ["-"] else sys.stdin.read()
+    if not text.strip():
+        raise CoopError("empty text")
+    return text.strip() + "\n"
+
+
+def cmd_add(a):
+    repo, slug = resolve_repo(a.repo), check_slug(a.slug)
+    found = locate(repo, slug)
+    if found:
+        raise CoopError(f"{repo.name}/{slug} already exists in {found[0]}/")
+    body = f"# {slug}\n\n" + read_text_arg(a.text)
+    if a.from_todo:
+        body += f"\nSource: tasks/todo.md: {a.from_todo.strip()}\n"
+    write_atomic(tasks_dir(repo) / "todo" / f"{slug}.md", body)
+    print(f"{repo.name}/{slug}: filed in todo/")
+
+
+def cmd_brief(a):
+    repo, slug = resolve_repo(a.repo), check_slug(a.slug)
+    refuse_if_working(repo, slug)
+    _, task = find_task(repo, slug)
+    write_atomic(task, set_section(task.read_text(), "Brief", read_text_arg(a.text)))
+    print(f"{repo.name}/{slug}: Brief written")
+
+
+def cmd_move(a):
+    repo, slug = resolve_repo(a.repo), check_slug(a.slug)
+    refuse_if_working(repo, slug)
+    dest = move(repo, slug, a.state)
+    log_event({"kind": "moved", "repo": str(repo), "slug": slug, "to": a.state})
+    print(f"{repo.name}/{slug}: now in {a.state}/ ({dest})")
+
+
+def cmd_scan(a):
+    """Open tasks/todo.md items no task cites yet: candidates for coop add --from-todo."""
+    for repo in repos():
+        todo = repo / "tasks" / "todo.md"
+        if not todo.exists():
+            continue
+        filed = {m.strip() for s in STATES for p in task_files(repo, s) for m in SOURCE.findall(p.read_text())}
+        for line in todo.read_text().splitlines():
+            mm = OPEN_ITEM.match(line)
+            if mm and mm.group(2).strip() not in filed:
+                print(f"{repo.name}: {mm.group(2).strip()}")
+
+
+def fleet(dels: dict) -> list[dict]:
+    rows = []
+    for r in repos():
+        for state in STATES:
+            for p in task_files(r, state):
+                slug = p.stem
+                t = dels.get((str(r), slug))
+                rows.append({"repo": str(r), "slug": slug, "state": state, "file": str(p),
+                             "terminal": t and t["address"], "status": t and t.get("status"),
+                             **report_counts(p.read_text())})
+    return rows
+
+
+def refresh_labels(dels: dict, coord: dict | None, rows: list[dict]) -> None:
+    """The sidebar shows these: a delegate's open questions and findings, the coordinator's todo count."""
+    for row in rows:
+        t = dels.get((row["repo"], row["slug"]))
+        if t:
+            finds = row["issues"] + row["findings"]
+            set_labels(t, {"inbox.needs-you": f"{row['questions']} asks" if row["questions"] else "",
+                           "inbox.findings": f"{finds} finds" if finds else ""})
+    if coord:
+        todo = sum(1 for r in rows if r["state"] == "todo")
+        set_labels(coord, {"coop.todo": f"{todo} todo" if todo else ""})
+
+
+def cmd_ls(a):
+    dels, coord = delegates(), coordinator()
+    rows = fleet(dels)
+    refresh_labels(dels, coord, rows)
+    if a.json:
+        bases = {r: default_branch(Path(r)) for r in {row["repo"] for row in rows}}
+        print(json.dumps([{**r, "base": bases[r["repo"]], "worktree": str(Path(r["repo"]) / ".wt" / r["slug"])}
+                          for r in rows], indent=2))
+        return
+    if not a.all:
+        rows = [r for r in rows if r["state"] != "done"]
+    if not rows:
+        print("no tasks" + ("" if a.all else " outside done/"))
+    for r in rows:
+        who = f" [{r['terminal']} {r['status']}]" if r["terminal"] else ""
+        rep = f" asks={r['questions']} issues={r['issues']} finds={r['findings']}" if any(r[k] for k in ("questions", "issues", "findings")) else ""
+        print(f"{Path(r['repo']).name}/{r['slug']}: {r['state']}{who}{rep}")
+    print(f"doing {sum(1 for r in rows if r['state'] == 'doing')}/{CAP}")
+
+
+def cmd_sweep(a):
+    """Merged review tasks go to done and their delegates end; quiet delegates end.
+    Worktrees and branches are only listed: removing them is the user's call."""
+    snap = load_json(SNAPSHOT, {})
+    since = snap.get("since", {})
+    dels, now, lines = delegates(), time.time(), []
+    for repo in repos():
+        base = default_branch(repo)
+        for p in task_files(repo, "review"):
+            slug = p.stem
+            if merged(repo, slug, base):
+                term = dels.get((str(repo), slug))
+                if term and term.get("status") == "working":
+                    lines.append(f"{repo.name}/{slug}: merged, but its delegate is working; left in review/")
+                    continue
+                if not a.dry_run:
+                    move(repo, slug, "done")
+                    if term:
+                        end_delegate(term)
+                lines.append(f"{repo.name}/{slug}: merged into {base} -> done/" + (f", delegate {term['address']} ended" if term else ""))
+        for p in task_files(repo, "done"):
+            wt = repo / ".wt" / p.stem
+            if wt.exists():
+                lines.append(f"{repo.name}/{p.stem}: done; can go: git -C {repo} worktree remove .wt/{p.stem} && git -C {repo} branch -d coop/{p.stem}")
+    for (repo, slug), term in dels.items():
+        quiet = now - since.get(term["address"], now)
+        if term.get("status") != "working" and quiet > QUIET_SECONDS:
+            if not a.dry_run:
+                end_delegate(term)
+            lines.append(f"{Path(repo).name}/{slug}: quiet {quiet / 3600:.0f} h, delegate {term['address']} ended (coop resume brings it back)")
+    print("\n".join(lines) or "nothing to sweep")
+
+
+# ---------- events ----------
+
+def log_event(event: dict) -> None:
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    with EVENTS.open("a") as f:
+        f.write(json.dumps({"at": time.strftime("%Y-%m-%dT%H:%M:%S"), **event}) + "\n")
+
+
+def cmd_note(a):
+    write_atomic(NOTES / f"{time.time_ns()}.txt", read_text_arg(a.text))
+    print("noted")
+
+
+def observe() -> tuple[dict, list[dict], list[dict]]:
+    all_dels = delegates()
+    rows = fleet(all_dels)
+    refresh_labels(all_dels, coordinator(), rows)
+    dels = {f"{Path(r).name}/{s}": t for (r, s), t in all_dels.items()}
+    state = {"delegates": {k: {"address": t["address"], "status": t.get("status")} for k, t in dels.items()},
+             "todo": sorted(r["file"] for r in rows if r["state"] == "todo")}
+    notes = []
+    for p in sorted(NOTES.glob("*.txt")) if NOTES.is_dir() else []:
+        notes.append({"kind": "note", "text": p.read_text().strip(), "path": p})
+    return state, rows, notes
+
+
+def diff(old: dict, new: dict) -> list[dict]:
+    events = []
+    old_d, new_d = old.get("delegates", {}), new["delegates"]
+    for key, d in new_d.items():
+        before = old_d.get(key, {}).get("status")
+        # a turn ended, or the delegate needs someone; idle after done only means the user looked
+        if d["status"] != before and (d["status"] in ("done", "blocked", "error") or (d["status"] == "idle" and before in ("working", None))):
+            events.append({"kind": "delegate", "task": key, "terminal": d["address"], "status": d["status"], "was": before})
+    for key, d in old_d.items():
+        if key not in new_d:
+            events.append({"kind": "delegate-gone", "task": key, "terminal": d["address"]})
+    for f in sorted(set(new["todo"]) - set(old.get("todo", []))):
+        events.append({"kind": "todo", "file": f})
+    return events
+
+
+def cmd_watch(a):
+    """Waits for something the coordinator must act on, prints it and exits (one wake per run).
+    The last snapshot is kept on disk, so changes between two runs are reported by the next."""
+    deadline = time.time() + a.timeout if a.timeout else None
+    while True:
+        old = load_json(SNAPSHOT, {})
+        new, rows, notes = observe()
+        since = old.get("since", {})
+        old_status = {d["address"]: d["status"] for d in old.get("delegates", {}).values()}
+        now = time.time()
+        new["since"] = {d["address"]: (since.get(d["address"], now) if old_status.get(d["address"]) == d["status"] else now)
+                        for d in new["delegates"].values()}
+        events = diff(old, new) + [{k: v for k, v in n.items() if k != "path"} for n in notes]
+        if events or new["since"] != since or not old:
+            write_atomic(SNAPSHOT, json.dumps(new, indent=2) + "\n")
+        if events:
+            for e in events:
+                log_event(e)
+                print(json.dumps(e))
+            for n in notes:
+                n["path"].unlink(missing_ok=True)
+            print(f"doing {sum(1 for r in rows if r['state'] == 'doing')}/{CAP}, todo {len(new['todo'])}")
+            return
+        if deadline and time.time() > deadline:
+            print("no events")
+            return
+        time.sleep(POLL_SECONDS)
+
+
+def cmd_up(a):
+    coord = coordinator()
+    if coord:
+        print(f"coordinator {coord['address']} is up")
+        return
+    t = hc("run", "--bg", "--name", "coopdinator", "--no-parent", "--label", "coop.role=coordinator",
+           "--cwd", str(Path.home()), "coopdinator", "chat", "--skills", "coopdinator",
+           "--query", "Start the coopdinator session as your skill says.")
+    print(f"coordinator {t.get('address')} started")
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="coop", description=__doc__.splitlines()[0])
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    s = sub.add_parser("repo", help="register repos: add|rm <path>, ls")
+    s.add_argument("action", choices=["add", "rm", "ls"])
+    s.add_argument("path", nargs="?", default=".")
+    s.set_defaults(fn=cmd_repo)
+
+    s = sub.add_parser("add", help="file a task in todo/ (text from args, or stdin with - or nothing)")
+    s.add_argument("repo"); s.add_argument("slug")
+    s.add_argument("--from-todo", metavar="ITEM", help="the tasks/todo.md item it comes from (checked when done)")
+    s.add_argument("text", nargs="*")
+    s.set_defaults(fn=cmd_add)
+
+    s = sub.add_parser("brief", help="write a task's ## Brief (from args or stdin)")
+    s.add_argument("repo"); s.add_argument("slug"); s.add_argument("text", nargs="*")
+    s.set_defaults(fn=cmd_brief)
+
+    s = sub.add_parser("start", help="todo -> doing: worktree, branch coop/<slug>, delegate omp")
+    s.add_argument("repo"); s.add_argument("slug")
+    s.set_defaults(fn=cmd_start)
+
+    s = sub.add_parser("resume", help="relaunch an ended delegate with its omp session")
+    s.add_argument("repo"); s.add_argument("slug"); s.add_argument("--message")
+    s.set_defaults(fn=cmd_resume)
+
+    s = sub.add_parser("end", help="end a quiet delegate's terminal (its session stays resumable)")
+    s.add_argument("repo"); s.add_argument("slug")
+    s.set_defaults(fn=cmd_end)
+
+    s = sub.add_parser("move", help="move a task between states (never while its delegate works)")
+    s.add_argument("repo"); s.add_argument("slug"); s.add_argument("state", choices=STATES)
+    s.set_defaults(fn=cmd_move)
+
+    s = sub.add_parser("ls", help="tasks and delegates (refreshes the sidebar labels)")
+    s.add_argument("--json", action="store_true"); s.add_argument("--all", action="store_true", help="include done/")
+    s.set_defaults(fn=cmd_ls)
+
+    s = sub.add_parser("sweep", help="merged review tasks -> done, end quiet delegates, list removable worktrees")
+    s.add_argument("--dry-run", action="store_true")
+    s.set_defaults(fn=cmd_sweep)
+
+    s = sub.add_parser("watch", help="block until the coordinator has something to act on, print it, exit")
+    s.add_argument("--timeout", type=int, default=0, help="seconds; 0 waits forever")
+    s.set_defaults(fn=cmd_watch)
+
+    s = sub.add_parser("scan", help="open tasks/todo.md items no task cites yet")
+    s.set_defaults(fn=cmd_scan)
+
+    s = sub.add_parser("note", help="leave a note that wakes the coordinator (cron jobs)")
+    s.add_argument("text", nargs="*")
+    s.set_defaults(fn=cmd_note)
+
+    s = sub.add_parser("up", help="start the coordinator terminal (Hermes, profile coopdinator) if it isn't running")
+    s.set_defaults(fn=cmd_up)
+
+    a = p.parse_args(argv)
+    try:
+        a.fn(a)
+    except CoopError as e:
+        print(f"coop: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
