@@ -33,6 +33,10 @@ function modelName(id) {
   return `${m[1][0].toUpperCase()}${m[1].slice(1).toLowerCase()}${m[2] ? ` ${m[2]}${m[3] ? `.${m[3]}` : ""}` : ""}`;
 }
 const windowLabel = (n) => (!n ? null : n >= 1_000_000 ? `${n / 1_000_000}M` : `${Math.round(n / 1000)}k`);
+const shortTokens = (n) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1_000 ? `${Math.round(n / 1_000)}k` : String(n ?? 0));
+const dollars = (c) => `$${c.toFixed(2)}`;
+// The writer's own name for the model (omp, pi, grok) wins over the Claude-only prettifier.
+const shownModel = (i) => i.modelName ?? modelName(i.model);
 // herdr's program key names the agent a pane runs (claude-code is Claude Code's app name); null for a shell.
 const AGENTS = { omp: "Oh My Pi", pi: "Pi", claude: "Claude Code", agy: "Antigravity", grok: "Grok" };
 const agentOf = (pane) => (pane?.app === "claude-code" ? "claude" : pane?.program?.key && AGENTS[pane.program.key] ? pane.program.key : null);
@@ -176,7 +180,7 @@ export default class SessionBar extends View {
       try { info = JSON.parse((await readTextFile(`${infoDir()}/${terminal}.json`)) ?? "null"); } catch {}
       try { router = JSON.parse((await readTextFile(`${routerDir()}/${terminal}.json`)) ?? "null"); } catch {}
       if (where().terminal !== terminal) return;
-      this.info = info; this.router = router?.ended ? null : router;
+      this.info = (info?.agent ?? "claude") === agentOf(where().pane) ? info : null; this.router = router?.ended ? null : router;
       cx.notify();
     });
   }
@@ -251,16 +255,18 @@ export default class SessionBar extends View {
     }
     const i = p.info ?? {};
     return v_flex().id("sb-claude").size_full().overflow_y_scrollbar().px(14).py(12).gap(9).bg(t.popover ?? t.surface).text_size(12).text_color(t.muted)
-      .child(div().text_size(10.5).font_semibold().text_color(t.dim).child("CLAUDE CODE"))
+      .child(div().text_size(10.5).font_semibold().text_color(t.dim).child((AGENTS[i.agent] ?? "Claude Code").toUpperCase()))
       .child(h_flex().gap(8).items_center()
         .child(svg(ICON("sparkles")).size(13).text_color(t.ansi3))
-        .child(div().text_color(t.foreground).font_medium().child(modelName(i.model)))
+        .child(div().text_color(t.foreground).font_medium().child(shownModel(i)))
         .child(div().flex_1().min_w(0).truncate().text_color(t.dim).child([i.effort, windowLabel(i.window) && `${windowLabel(i.window)} context`].filter(Boolean).join(" · "))))
       .when(Boolean(p.router), (el) => el.child(div().text_size(11).text_color(t.dim).child(p.router.label)))
       .children((i.meters ?? []).map((m) => h_flex().gap(8).items_center()
         .child(div().w(26).flex_none().text_color(t.dim).child(m.label))
         .child(div().flex_1().child(this.track(t, m.percent, this.meterColor(t, m.label, m.percent), 170, 5)))
         .child(div().w(34).flex_none().text_right().child(`${m.percent}%`))))
+      .when(Boolean(i.tokens), (el) => el.child(div().text_size(11).text_color(t.dim).child(`in ${shortTokens(i.tokens.in)} · out ${shortTokens(i.tokens.out)} · cache ${shortTokens(i.tokens.cacheRead)} read / ${shortTokens(i.tokens.cacheWrite)} write`)))
+      .when(i.cost != null, (el) => el.child(div().text_size(11).text_color(t.dim).child(`session cost ${dollars(i.cost)}`)))
       .when(Boolean(i.at), (el) => el.child(div().text_size(11).text_color(t.dim).child(`updated ${Math.max(0, Math.round((Date.now() - i.at) / 60000))} min ago`)));
   }
 
@@ -289,11 +295,13 @@ export default class SessionBar extends View {
     const claudeCard = () => this.openPopup("claude", this.claudeCardHeight(i, router));
     const routerChip = router ? chip("sb-router", { icon: "route", iconColor: router.on ? t.ansi2 : t.dim, color: router.on ? t.foreground : t.dim, tip: router.label, onClick: i ? claudeCard : null },
       div().child("Router"), div().text_color(router.on ? t.ansi2 : t.dim).child(router.word)) : null;
-    const right = i && isClaude(w.pane) ? [
+    const right = i && agentOf(w.pane) ? [
       routerChip,
       chip("sb-model", { icon: "sparkles", iconColor: t.ansi3, color: t.foreground, tip: i.model, onClick: claudeCard },
-        div().child(modelName(i.model)),
+        div().child(shownModel(i)),
         mid ? div().text_color(t.dim).child([i.effort, wide ? windowLabel(i.window) : null].filter(Boolean).join(" · ")) : null),
+      wide && i.tokens ? chip("sb-tokens", { tip: `in ${i.tokens.in} · out ${i.tokens.out} · cache ${i.tokens.cacheRead} read, ${i.tokens.cacheWrite} write`, onClick: claudeCard }, div().child(`${shortTokens(i.tokens.in)} in · ${shortTokens(i.tokens.out)} out`)) : null,
+      wide && i.cost != null ? chip("sb-cost", { tip: "session cost", onClick: claudeCard }, div().child(dollars(i.cost))) : null,
       ...meters.map((m) => chip(`sb-m-${m.label}`, { onClick: claudeCard, tip: `${m.label}: ${m.percent}% used` },
         div().text_color(t.dim).child(m.label), this.track(t, m.percent, this.meterColor(t, m.label, m.percent)), div().child(`${m.percent}%`))),
     ].filter(Boolean) : [routerChip].filter(Boolean);
