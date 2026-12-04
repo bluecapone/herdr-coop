@@ -588,19 +588,37 @@ def cmd_watch(a):
         time.sleep(POLL_SECONDS)
 
 
+def give_tab(address: str) -> None:
+    """A terminal without a pane has no row in the Agents sidebar, and nor do its delegates (they nest under it)."""
+    try:
+        shown = subprocess.run(["herdr-app", "ls"], capture_output=True, text=True)
+        if shown.returncode == 0 and any(x.get("terminal") == address and x.get("pane")
+                                         for s in json.loads(shown.stdout).get("spaces", [])
+                                         for tab in s.get("tabs", []) for x in tab.get("terminals", [])):
+            return
+        # The window learns of a new terminal a moment after hc starts it.
+        for _ in range(10):
+            r = subprocess.run(["herdr-app", "do", "terminal.keep", "--terminal", address], capture_output=True, text=True)
+            if r.returncode == 0:
+                break
+            time.sleep(1)
+        ok = r.returncode == 0
+    except OSError:
+        ok = False
+    if not ok:
+        print(f"no Herdr tab (is the window open?): herdr-app do terminal.keep --terminal {address}")
+
+
 def cmd_up(a):
     coord = coordinator()
     if coord:
         print(f"coordinator {coord['address']} is up")
-        return
-    t = hc("run", "--bg", "--name", "coopdinator", "--no-parent", "--label", "coop.role=coordinator",
-           "--cwd", str(Path.home()), "coopdinator", "chat", "--skills", "coopdinator",
-           "--query", "Start the coopdinator session as your skill says.")
-    print(f"coordinator {t.get('address')} started")
-    # A terminal without a pane has no row in the Agents sidebar, and nor do its delegates (they nest under it).
-    r = subprocess.run(["herdr-app", "do", "terminal.keep", "--terminal", t["address"]], capture_output=True, text=True)
-    if r.returncode != 0:
-        print(f"no Herdr tab (is the window open?): herdr-app do terminal.keep --terminal {t['address']}")
+    else:
+        coord = hc("run", "--bg", "--name", "coopdinator", "--no-parent", "--label", "coop.role=coordinator",
+                   "--cwd", str(Path.home()), "coopdinator", "chat", "--skills", "coopdinator",
+                   "--query", "Start the coopdinator session as your skill says.")
+        print(f"coordinator {coord['address']} started")
+    give_tab(coord["address"])
 
 
 def main(argv=None):
