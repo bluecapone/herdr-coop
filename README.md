@@ -5,13 +5,16 @@ layout, with [Better Tabs](https://github.com/munza/herdr-mods) as the tab bar a
 
 ## What it changes from Power Tools
 
+**Left of the tabs:** a **Map** button (`coop-tab-button`) opens Agenttrail Map in a tab of its own, or goes to
+the space's Map tab if there is one. The tab has `autostart`: when Map isn't running for the repo it follows, it
+starts it once in a tab in the background (`npx -y agenttrail@0.4.1 <repo> --no-open`).
+
 **Tab bar:** `better-tabs` in place of `tabs-names`, with these buttons:
 
 | Button | Does |
 |---|---|
 | Files, Git, Search | show `file-explorer`, `git-panel`, `project-search` in the right panel (Power Tools) |
 | Editor | splits a `file-editor` pane to the right (Power Tools) |
-| Map | shows `agenttrail` in the right panel |
 | Markdown | opens `markdown-panel` as a window |
 | Forge | opens `forge-window` (PRs, CI, issues, milestones, runners, velocity) |
 | Skillshare | shows or hides the `skillshare-panel` column |
@@ -33,12 +36,12 @@ Copies, not forks: update them from their source.
 | Mods | Source | License |
 |---|---|---|
 | `better-tabs`, `better-alerts`, `better-icons` | [munza/herdr-mods](https://github.com/munza/herdr-mods) | Apache-2.0 |
-| `agenttrail` | [sodiumsun/agenttrail](https://github.com/sodiumsun/agenttrail) | MIT |
+| `agenttrail` | [sodiumsun/agenttrail](https://github.com/sodiumsun/agenttrail), plus an `autostart` prop (search `herdr-coop patch` in `main.js`) | MIT |
 | `skillshare` | [runkids/skillshare](https://github.com/runkids/skillshare) | MIT |
 | `markdown-panel` | [h0ru5/herdr-md-review](https://github.com/h0ru5/herdr-md-review) | Apache-2.0 |
 | `open-with` | [jlopezlira/herdr-kanso](https://github.com/jlopezlira/herdr-kanso) | Apache-2.0 |
 | `forge-*` (7) | own | |
-| `coop-button` | own | |
+| `coop-button`, `coop-tab-button` | own | |
 
 `better-icons` isn't in the layout: only munza's `better-files` reads it.
 
@@ -66,7 +69,7 @@ herdr-app do layout.switch '{"name":"herdr-coop"}'
 ## Updating the layout
 
 `layouts/herdr-coop.json` was generated from `herdr-powertools.json`. When Power Tools changes its layout,
-redo the same edits: `tabs` block → `better-tabs` with the buttons above, `agenttrail` added to `panel-body`,
+redo the same edits: `tabs` block → `better-tabs` with the buttons above, wrapped in `tabs-row` after the `map-button` block,
 a hidden `skillshare-panel` column after `sheet`,
 a 36 px `powertools-settings-button` block (`coop-button`) above `sidebar-footer`, and the `pluck` and `better-alerts` floats.
 

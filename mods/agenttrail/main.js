@@ -71,6 +71,10 @@ export default class AgenttrailMap extends View {
     this.stats = { renders: 0, totalMs: 0, maxMs: 0, moves: 0, wheels: 0, worstNarrow: 0, worstFull: 0 };
     this.command = Array.isArray(p.command) && p.command.length && p.command.every((a) => typeof a === "string") ? p.command : START_COMMAND;
     this.starting = new Set();
+    // herdr-coop patch: props.autostart starts Map once per repo when it isn't running there,
+    // in an unfocused tab, so the Map tab that asked stays in front.
+    this.autostart = Boolean(p.autostart);
+    this.autoStarted = new Set();
     this.feed = new Feed({ fetch: (url) => fetch(url), sleep: (ms) => this.sleep(ms), root: gitRoot, folder: () => this.here(), base: p.portBase ?? PORT_BASE, port: p.port ?? null, eager: () => this.starting.size > 0 });
     cx.spawn(async (cx) => {
       this.sleep = (ms) => cx.sleep(ms);
@@ -78,6 +82,7 @@ export default class AgenttrailMap extends View {
         const changed = await this.feed.tick();
         if (this.feed.at && this.feed.at !== shared(FOLDER)) setShared(FOLDER, this.feed.at);
         if (changed) this.shown();
+        this.autoStart(cx);
         // Ages ("13s") and the 60s live window move with the clock, so a board with
         // recent work redraws at the poll rate, not once a second as the page does.
         if (changed || this.isLive()) cx.notify();
@@ -126,6 +131,21 @@ export default class AgenttrailMap extends View {
     this.starting.add(repo);
     run("terminal.open", { argv: [...this.command, repo, "--no-open"], folder: repo, place: "tab", name: "Agenttrail Map" });
     this.wake?.();
+    cx.notify();
+    cx.spawn(async (cx) => {
+      await cx.sleep(START_WAIT_MS);
+      this.starting.delete(repo);
+      cx.notify();
+    });
+  }
+
+  // herdr-coop patch (see `autostart` in init).
+  autoStart(cx) {
+    const s = this.feed.state, repo = s.repo;
+    if (!this.autostart || s.kind !== "off" || !repo || this.starting.has(repo) || this.autoStarted.has(repo)) return;
+    this.autoStarted.add(repo);
+    this.starting.add(repo);
+    run("tab.new", { name: "Agenttrail Map", argv: [...this.command, repo, "--no-open"], folder: repo, focus: false });
     cx.notify();
     cx.spawn(async (cx) => {
       await cx.sleep(START_WAIT_MS);

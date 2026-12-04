@@ -332,126 +332,143 @@
       "resizable": false,
       "children": [
         {
-          "id": "tabs",
-          "type": "block",
+          "id": "tabs-row",
+          "type": "row",
+          "resizable": false,
           "size": {
             "px": 46
           },
-          "window_drag": true,
-          "content": {
-            "mod": "better-tabs",
-            "props": {
-              "newMenu": "open-with",
-              "buttons": [
-                {
-                  "id": "files",
-                  "label": "Files",
-                  "icon": "file",
-                  "when": {
-                    "node": "files"
-                  },
-                  "action": {
-                    "type": "panel",
-                    "container": "panel",
-                    "stack": "panel-body",
-                    "target": "files"
-                  }
-                },
-                {
-                  "id": "git",
-                  "label": "Git",
-                  "icon": "changes",
-                  "when": {
-                    "node": "changes"
-                  },
-                  "action": {
-                    "type": "panel",
-                    "container": "panel",
-                    "stack": "panel-body",
-                    "target": "changes"
-                  }
-                },
-                {
-                  "id": "search",
-                  "label": "Search",
-                  "icon": "mods/workspace-chrome/search.svg",
-                  "when": {
-                    "node": "search"
-                  },
-                  "action": {
-                    "type": "panel",
-                    "container": "panel",
-                    "stack": "panel-body",
-                    "target": "search"
-                  }
-                },
-                {
-                  "id": "editor",
-                  "label": "Editor",
-                  "icon": "file",
-                  "action": {
-                    "type": "command",
-                    "name": "pane.split",
-                    "args": {
-                      "direction": "right",
-                      "mod": "file-editor"
-                    }
-                  }
-                },
-                {
-                  "id": "map",
+          "children": [
+            {
+              "id": "map-button",
+              "type": "block",
+              "size": {
+                "px": 86
+              },
+              "window_drag": true,
+              "content": {
+                "mod": "coop-tab-button",
+                "props": {
                   "label": "Map",
+                  "name": "Map",
                   "icon": "mods/agenttrail/mark-dark.svg",
-                  "when": {
-                    "node": "agenttrail"
+                  "mod": "agenttrail",
+                  "props": {
+                    "autostart": true
                   },
-                  "action": {
-                    "type": "panel",
-                    "container": "panel",
-                    "stack": "panel-body",
-                    "target": "agenttrail"
-                  }
-                },
-                {
-                  "id": "markdown",
-                  "label": "Markdown",
-                  "icon": "file",
-                  "action": {
-                    "type": "command",
-                    "name": "mod.open",
-                    "args": {
-                      "name": "markdown-panel"
-                    }
-                  }
-                },
-                {
-                  "id": "forge",
-                  "label": "Forge",
-                  "icon": "mods/forge-window/forge.svg",
-                  "action": {
-                    "type": "command",
-                    "name": "mod.open",
-                    "args": {
-                      "name": "forge-window"
-                    }
-                  }
-                },
-                {
-                  "id": "skillshare",
-                  "label": "Skillshare",
-                  "icon": "mods/skillshare/mark.svg",
-                  "iconColor": true,
-                  "action": {
-                    "type": "command",
-                    "name": "layout.toggle",
-                    "args": {
-                      "id": "skillshare-panel"
-                    }
-                  }
+                  "tooltip": "Agenttrail Map in a tab (starts Map if it isn't running)"
                 }
-              ]
+              }
+            },
+            {
+              "id": "tabs",
+              "type": "block",
+              "window_drag": true,
+              "content": {
+                "mod": "better-tabs",
+                "props": {
+                  "newMenu": "open-with",
+                  "buttons": [
+                    {
+                      "id": "files",
+                      "label": "Files",
+                      "icon": "file",
+                      "when": {
+                        "node": "files"
+                      },
+                      "action": {
+                        "type": "panel",
+                        "container": "panel",
+                        "stack": "panel-body",
+                        "target": "files"
+                      }
+                    },
+                    {
+                      "id": "git",
+                      "label": "Git",
+                      "icon": "changes",
+                      "when": {
+                        "node": "changes"
+                      },
+                      "action": {
+                        "type": "panel",
+                        "container": "panel",
+                        "stack": "panel-body",
+                        "target": "changes"
+                      }
+                    },
+                    {
+                      "id": "search",
+                      "label": "Search",
+                      "icon": "mods/workspace-chrome/search.svg",
+                      "when": {
+                        "node": "search"
+                      },
+                      "action": {
+                        "type": "panel",
+                        "container": "panel",
+                        "stack": "panel-body",
+                        "target": "search"
+                      }
+                    },
+                    {
+                      "id": "editor",
+                      "label": "Editor",
+                      "icon": "file",
+                      "action": {
+                        "type": "command",
+                        "name": "pane.split",
+                        "args": {
+                          "direction": "right",
+                          "mod": "file-editor"
+                        }
+                      }
+                    },
+                    {
+                      "id": "markdown",
+                      "label": "Markdown",
+                      "icon": "file",
+                      "action": {
+                        "type": "command",
+                        "name": "mod.open",
+                        "args": {
+                          "name": "markdown-panel"
+                        }
+                      }
+                    },
+                    {
+                      "id": "forge",
+                      "label": "Forge",
+                      "icon": "mods/forge-window/forge.svg",
+                      "action": {
+                        "type": "command",
+                        "name": "mod.open",
+                        "args": {
+                          "name": "forge-window"
+                        }
+                      }
+                    },
+                    {
+                      "id": "skillshare",
+                      "label": "Skillshare",
+                      "icon": "mods/skillshare/mark.svg",
+                      "iconColor": true,
+                      "action": {
+                        "type": "command",
+                        "name": "layout.toggle",
+                        "args": {
+                          "id": "skillshare-panel"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "size": {
+                "weight": 1
+              }
             }
-          }
+          ]
         },
         {
           "id": "work-body",
@@ -554,13 +571,6 @@
                                 "child": "files"
                               }
                             }
-                          }
-                        },
-                        {
-                          "id": "agenttrail",
-                          "type": "block",
-                          "content": {
-                            "mod": "agenttrail"
                           }
                         }
                       ]
