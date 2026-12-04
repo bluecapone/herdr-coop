@@ -296,7 +296,7 @@
               },
               "min": 90,
               "content": {
-                "mod": "mark-agents-unread"
+                "mod": "coordinator-agents"
               }
             }
           ]

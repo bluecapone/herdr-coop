@@ -36,6 +36,12 @@ and Claude usage are off (Linear, Slack and the standup are headless `claude -p`
 the macOS Keychain). Patches, marked `herdr-coop patch`: `xdg-open` and `wl-copy` off macOS, and omp's question read
 from inside its prompt box rather than its footer.
 
+**Agents list:** `coordinator-agents` in place of Power Tools' `mark-agents-unread` (no unread marks): pinned
+agents first in the order you drag them, their sub-agents nested under them, a colour per agent (right-click: Pin,
+Color; kept on the terminal as the `herdr.color` label), tabs without an agent under "n tabs" / "Other tabs", and a +
+that starts an agent in a chosen space. Its inbox counts need petekp's `inbox` Claude Code plugin (not installed);
+its Cmd-K jumper has no key here, and the tab bar never hides (no `tabBarBlock` prop).
+
 **Sidebar, above the footer:** a "Power Tools Settings" row opens that dialog (`coop-button`, this repo's own
 one-button-one-command mod: `props` = `icon`, `text`, `label`, `command`, `args`, `hairline`).
 
@@ -64,6 +70,7 @@ Copies, not forks: update them from their source.
 | `filetree`, `file-icons`, `ci-dash`, `session-bar` | [cybertron288/herdr-mods](https://github.com/cybertron288/herdr-mods) | MIT |
 | `cc-board`, `cc-inbox`, `cc-tasks`, `cc-status`, `cc-start`, `cc-handoff`, `cc-settings`, `cc-standup` | [digitaltracer/herdr-plugins](https://github.com/digitaltracer/herdr-plugins) (Command Center), patched | MIT |
 | `forge-*` (7) | own | |
+| `coordinator-agents` | [petekp/coordinator](https://github.com/petekp/coordinator) `herdr/` @ f4557f1, unchanged | MIT |
 | `coop-button`, `coop-tab-button`, `coop-center-toggle`, `coop-prompts` | own (`coop-center-toggle`'s icons are Command Center's) | |
 
 `better-icons` isn't in the layout: only munza's `better-files` reads it. `file-icons` isn't either, but `filetree` draws its icons from `mods/file-icons/icons/`.
@@ -94,7 +101,7 @@ herdr-app do layout.switch '{"name":"herdr-coop"}'
 `layouts/herdr-coop.json` was generated from `herdr-powertools.json`. When Power Tools changes its layout,
 redo the same edits: `tabs` block → `better-tabs` with the buttons above, wrapped in `tabs-row` after the `map-button` block,
 a hidden `skillshare-panel` column after `sheet`,
-a 28 px `prompts-row` (`coop-prompts`) before `status-row`, a 36 px `powertools-settings-button` block (`coop-button`) above `sidebar-footer`, and the `pluck` and `better-alerts` floats.
+a 28 px `prompts-row` (`coop-prompts`) before `status-row`, a 36 px `powertools-settings-button` block (`coop-button`) above `sidebar-footer`, the `agents` block's mod → `coordinator-agents`, and the `pluck` and `better-alerts` floats.
 
 ## Claude limits in the usage widget
 
