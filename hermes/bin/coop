@@ -597,6 +597,10 @@ def cmd_up(a):
            "--cwd", str(Path.home()), "coopdinator", "chat", "--skills", "coopdinator",
            "--query", "Start the coopdinator session as your skill says.")
     print(f"coordinator {t.get('address')} started")
+    # A terminal without a pane has no row in the Agents sidebar, and nor do its delegates (they nest under it).
+    r = subprocess.run(["herdr-app", "do", "terminal.keep", "--terminal", t["address"]], capture_output=True, text=True)
+    if r.returncode != 0:
+        print(f"no Herdr tab (is the window open?): herdr-app do terminal.keep --terminal {t['address']}")
 
 
 def main(argv=None):
