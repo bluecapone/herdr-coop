@@ -412,19 +412,6 @@
                       }
                     },
                     {
-                      "id": "editor",
-                      "label": "Editor",
-                      "icon": "file",
-                      "action": {
-                        "type": "command",
-                        "name": "pane.split",
-                        "args": {
-                          "direction": "right",
-                          "mod": "file-editor"
-                        }
-                      }
-                    },
-                    {
                       "id": "markdown",
                       "label": "Markdown",
                       "icon": "file",

@@ -15,7 +15,6 @@ ends the Maps it started.
 | Button | Does |
 |---|---|
 | Files, Git, Search | show `file-explorer`, `git-panel`, `project-search` in the right panel (Power Tools) |
-| Editor | splits a `file-editor` pane to the right (Power Tools) |
 | Markdown | opens `markdown-panel` as a window |
 | Forge | opens `forge-window` (PRs, CI, issues, milestones, runners, velocity) |
 | Skillshare | shows or hides the `skillshare-panel` column |
