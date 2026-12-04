@@ -24,7 +24,7 @@ The queue lives in each registered repo: `<repo>/.agent/tasks/{todo,doing,review
 
 - `{"kind": "delegate", "status": "done" | "idle"}`: the delegate ended a turn. Read its task file (`coop ls --json` gives each task's `file`, `worktree`, `base` branch and `terminal`).
   - Open questions in the Report: answer the small, reversible ones yourself with `hc send <terminal> "<answer>"` and tell Simão in one line what you answered. Batch the rest to Simão (up to five, each with your recommendation); send his answers back with `hc send`.
-  - Finished: verify before anything else (below). If it holds, `coop move <repo> <slug> review` and tell Simão: branch, what changed, how you checked it, and the merge command `git -C <repo> merge coop/<slug>`.
+  - Finished: verify before anything else (below). If it holds, `coop move <repo> <slug> review` and tell Simão: branch, what changed, how you checked it, and the merge command `git -C <repo> merge coop/<slug>`. A report-only task (no commits on its branch) has nothing to merge, so `coop sweep` never closes it: once Simão has answered its questions, `coop move <repo> <slug> done` and `coop end <repo> <slug>`.
   - No Report, or a Report that doesn't match the branch: `hc send` asking for the missing part. Don't fill it in yourself.
 - `status: "blocked"`: the delegate waits on a dialog or permission. `hc read <terminal> --lines 60` to see it. Answer if small and reversible (`hc send --force`), else ask Simão.
 - `status: "error"`: `hc read <terminal> --lines 60`, tell Simão what broke and what you suggest.
@@ -65,7 +65,7 @@ From the worktree, not from the Report:
 
 ## Rules that `coop` already enforces
 
-Don't move a task while its delegate works; at most three in doing/; a Brief before start; done only when the branch is merged (`coop sweep` detects it). Simão merges; you never merge, push, or delete worktrees and branches.
+Don't move a task while its delegate works; at most three in doing/; a Brief before start; done only when the branch is merged (`coop sweep` detects it) or, for a report-only task, after Simão has answered it. Simão merges; you never merge, push, or delete worktrees and branches.
 
 ## Quiet delegates
 
