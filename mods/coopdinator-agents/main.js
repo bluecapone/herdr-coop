@@ -1,5 +1,6 @@
 // Agents in grouped or priority views; parents take their most urgent sub-agent's place.
-// Opened with mod.open (Cmd-K), it's the agent jumper: the top-level agents, in the list's order.
+// Under them, the coop delegates (delegates.js). Opened with mod.open (Cmd-K), it's the agent
+// jumper: the top-level agents, in the list's order.
 
 import { View, div, svg } from "gpui-kit";
 import { spaceTile } from "./tile.js";
@@ -7,19 +8,19 @@ import { icon } from "./icon.js";
 import { leadPanes, title } from "./tab-names.js";
 import { headerButton, initNewMenu, loadPrograms, newMenu } from "./new-agent.js";
 import { OTHER_TABS_GROUP, continued, otherTabs, splitTabs, tabRow, tabsSection, treeLines } from "./other-tabs.js";
+import { delegateEnd, delegateMenu, delegateSend, delegatesRows, initDelegates, initSend } from "./delegates.js";
 import { LABEL, palette, indexOf, nextIndex } from "./colors.js";
 import { v_flex, h_flex, InputState, Input, ScrollHandle } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, run, hc, theme, settings, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout } from "herdr";
 
 // What the inbox plugin reports on a session's terminal: why the agent stopped,
-// then the Asks, Finds and PRs counts; on the coopdinator's terminal, the tasks
-// waiting in todo/. The colors are the inbox's own, for dark and light appearances.
+// then the Asks, Finds and PRs counts. The colors are the inbox's own, for dark
+// and light appearances.
 const INBOX_COUNTS = [
   ["inbox.stop", "#ffa3b0", "#a5293d"],
   ["inbox.needs-you", "#ffc107", "#745417"],
   ["inbox.findings", "#cab0ff", "#7b00e8"],
   ["inbox.prs", "#8cc8c0", "#006363"],
-  ["coop.todo", "#8cc8c0", "#006363"],
 ];
 
 function find(node, id) {
@@ -67,14 +68,16 @@ const JUMP_ROW_HEIGHT = 30;
 const DRAG_START_DISTANCE = 4;
 const JUMP_LIST_HEIGHT = 360;
 // The menus are overlays too, each with its own prop.
-const isJumper = () => Boolean(props()?.overlay) && !props()?.sortMenu && !props()?.agentMenu && !props()?.newMenu;
+const MENUS = ["sortMenu", "agentMenu", "newMenu", "delegateMenu", "delegateSend", "delegateEnd"];
+const isJumper = () => Boolean(props()?.overlay) && !MENUS.some((m) => props()?.[m]);
 const SECTION = { 4: "Needs you", 3: "Done", 2: "Working", 1: "Idle" };
 const SECTION_STATUS = { 4: "blocked", 3: "done", 2: "working" };
 
 export default class Agents extends View {
   init(_props, cx) {
     if (props()?.newMenu) return initNewMenu(this, cx);
-    if (props()?.sortMenu || props()?.agentMenu) return;
+    if (props()?.delegateSend) return initSend(this, cx);
+    if (props()?.sortMenu || props()?.agentMenu || props()?.delegateMenu || props()?.delegateEnd) return;
     // Each agent's last state and when it changed (ms), kept across restarts.
     try { this.changed = JSON.parse(localStorage.getItem("changed") ?? "{}"); } catch { this.changed = {}; }
     if (!this.changed || typeof this.changed !== "object" || Array.isArray(this.changed)) this.changed = {};
@@ -90,6 +93,7 @@ export default class Agents extends View {
     if (!Array.isArray(this.pendingPins)) this.pendingPins = [];
     if (!this.pendingPins.length) localStorage.removeItem("pins");
     this.migratingPins = new Set();
+    initDelegates(this, cx);
   }
 
   initJumper(cx) {
@@ -508,6 +512,9 @@ export default class Agents extends View {
     if (props()?.sortMenu) return this.sortMenu(t);
     if (props()?.agentMenu) return this.agentMenu(t, props().agentMenu);
     if (props()?.newMenu) return newMenu(t, this);
+    if (props()?.delegateMenu) return delegateMenu(t);
+    if (props()?.delegateSend) return delegateSend(t, this);
+    if (props()?.delegateEnd) return delegateEnd(t);
     if (isJumper()) return this.jumper(t);
     const collapsed = narrow();
     const sort = sortOf();
@@ -741,7 +748,7 @@ export default class Agents extends View {
       .when(list.length === 0 && !collapsed, (el) =>
         el.child(div().px(12).text_size(12).text_color(t.dim).child("No agent status yet. Agents show up here when they report their status. Older versions and agents inside tmux may not.")),
       )
-      .child(v_flex().id("ag-list").flex_1().min_h(0).px(collapsed ? 0 : 8).overflow_y_scrollbar().mode("always").track_scroll(this.listScroll).children(rows))
+      .child(v_flex().id("ag-list").flex_1().min_h(0).px(collapsed ? 0 : 8).overflow_y_scrollbar().mode("always").track_scroll(this.listScroll).children(collapsed ? rows : [...rows, ...delegatesRows(t, this)]))
       .when(collapsed, (el) =>
         el.child(
           h_flex()

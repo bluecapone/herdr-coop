@@ -39,9 +39,13 @@ from inside its prompt box rather than its footer.
 **Agents list:** `coopdinator-agents` in place of Power Tools' `mark-agents-unread` (no unread marks): pinned
 agents first in the order you drag them, their sub-agents nested under them, a colour per agent (right-click: Pin,
 Color; kept on the terminal as the `herdr.color` label), tabs without an agent under "n tabs" / "Other tabs", and a +
-that starts an agent in a chosen space. Its counts come from terminal labels: a coopdinator delegate's open questions
-and findings, the coopdinator's tasks in todo/ (see below), or petekp's `inbox` Claude Code plugin (not installed);
-its Cmd-K jumper has no key here, and the tab bar never hides (no `tabBarBlock` prop).
+that starts an agent in a chosen space. Its counts come from terminal labels set by petekp's `inbox` Claude Code plugin
+(not installed); its Cmd-K jumper has no key here, and the tab bar never hides (no `tabBarBlock` prop).
+Under the agents, **Delegates**: coop's delegates from the files `coop daemon` keeps in `~/.local/state/coopdinator`
+(`$XDG_STATE_HOME`), watched, each with its state colour, how long it has been in that state and its report, and the
+todo · doing · review counts per repo from `coop ls --json`. Click a delegate to take it over in a new tab
+(`coop attach`); right-click: Open interactively, Send message… (`coop send`), End… (asks, then `coop end`).
+"Coordinator" opens a tab running `omp "/coop on"`.
 
 **Sidebar, above the footer:** a "Power Tools Settings" row opens that dialog (`coop-button`, this repo's own
 one-button-one-command mod: `props` = `icon`, `text`, `label`, `command`, `args`, `hairline`).
