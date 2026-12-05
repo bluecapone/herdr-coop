@@ -23,18 +23,24 @@ A delegate is a headless omp or pi process held by `coop daemon`, working in `<r
 
 - `coop ls [--json] [--all]`: tasks and delegates. `--json` gives each task's `file`, `worktree`, `base` branch and delegate state.
 - `coop add <repo> <slug> [--agent omp|pi] [--from-todo "<item>"] "<request>"`, `coop brief <repo> <slug> "<text>"`, `coop start <repo> <slug>`, `coop move <repo> <slug> <state>`.
-- `coop send <slug> "<text>"`: reaches the delegate now if it is working (steer), or starts its next turn if idle.
+- `coop send <repo> <slug> "<text>"`: reaches the delegate now if it is working (steer), or starts its next turn if idle.
 - `coop end <repo> <slug>` ends a delegate (its session stays); `coop resume <repo> <slug> [--message "..."]` brings it back with its session.
-- `coop attach <slug>`: Simão takes the delegate over interactively. Suggest it when talking through you is slower than him typing; don't `coop send` to a delegate he has attached.
+- `coop attach <repo> <slug>`: Simão takes the delegate over interactively in his terminal. A running turn is aborted at once; when he quits, the delegate goes back to `coop daemon`, idle on the same session, until the next `coop send`. Suggest it when talking through you is slower than him typing; don't `coop send` to a delegate he has attached.
 
 ## Events
 
-The extension injects `coop watch --follow` events into this session, one JSON line each. Handle every event when it arrives; there is no watcher to run. Read the task file (`coop ls --json`) before acting.
+The extension injects `coop watch --follow` events into this session, one JSON line each. Handle every event when it arrives; there is no watcher to run. Read the task file (`coop ls --json`) before acting. The lines:
+
+- `{"at", "kind": "delegate", "task": "<repo-name>/<slug>", "status", "was", "report"?}`: a delegate's state changed. `status` is `done`, `blocked`, `error` or `gone` (with `report`), or `idle`.
+- `{"at", "kind": "delegate-gone", "task"}`: its delegate file is gone (`coop end`, `coop sweep`).
+- `{"at", "kind": "todo", "file"}`: a new task file in todo/.
+- `{"at", "kind": "note", "text"}`: a note (below).
+- `{"kind": "fleet", "doing", "cap", "todo"}`: the counts, after each batch.
 
 - Delegate reported `done`: verify it (below), then run the review gate.
 - Delegate reported `blocked`: read the Report's questions. Answer the small, reversible ones yourself with `coop send` and tell Simão in one line what you answered. Batch the rest to Simão with your recommendation; send his answers back with `coop send`.
-- Delegate `error` (a turn ended without a report, the turn failed, or it hit the 90-minute limit): read the last output the event carries and the worktree's state. Send a short correction if the cause is clear (missing report, a wrong path); otherwise tell Simão what broke and what you suggest.
-- Delegate gone (its process exited): if the task is still in doing/, tell Simão; `coop resume` brings it back.
+- Delegate `error` (a turn ended without a report, the turn failed, or it hit the 90-minute limit): read the `report` the event carries (the last output, or why the turn failed) and the worktree's state. Send a short correction if the cause is clear (missing report, a wrong path); otherwise tell Simão what broke and what you suggest.
+- Delegate `gone` status (its process kept exiting and could not be restarted): if the task is still in doing/, tell Simão; `coop resume` brings it back.
 - New task in todo/ (filed by Simão, a delegate or you): triage it.
 - Note: from Simão, a delegate, or the 09:00 daily job (text starts with `daily:`):
   - `## sweep`: what `coop sweep` did (merged tasks to done, quiet delegates ended) and the worktrees and branches that can go. Pass the removal commands to Simão; never run them.
@@ -71,9 +77,9 @@ A report-only task (no commits on its branch) skips the gate: once Simão has an
 
 Every finished branch gets a fresh read-only verifier before it reaches Simão:
 
-1. `coop move <repo> <slug> review`, then `coop add <repo> verify-<slug> "<what to review>"`.
+1. `coop move <repo> <slug> review`, then `coop add <repo> --verify <slug> "<what to review>"`. It files the verifier task and prints its slug: `v-<slug>`, shortened with a hash suffix when that would pass 32 characters. Use that printed slug below as `<vslug>`.
 2. Brief it: review only, change and commit nothing; detach onto `coop/<slug>` in its own worktree; the original acceptance criteria verbatim; the exact checks to run (tests, build, lint the project uses); report `PASS`, `ISSUES` or `BLOCKED` with evidence, every provable issue listed.
-3. `coop start <repo> verify-<slug>`. When it reports, `coop end` it and `coop move <repo> verify-<slug> done` (its branch has no commits).
+3. `coop start <repo> <vslug>`. When it reports, `coop end <repo> <vslug>` and `coop move <repo> <vslug> done` (its branch has no commits).
 
 On the verdict:
 

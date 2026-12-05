@@ -20,10 +20,10 @@ Nobody watches your screen. You cannot ask the user anything interactively: ther
 
 ## Ending a turn
 
-Every turn that finishes the task or cannot go on ends with exactly one report. A turn that ends without one, or fails, reaches the coordinator as an error. A turn has a 90-minute limit.
+Every turn ends with exactly one `coop report`, run from your worktree as your last action; the turn ending is what delivers it. A turn that ends without one, or fails, reaches the coordinator as an error. A turn has a 90-minute limit and is aborted past it.
 
 - `coop report done "<report>"`: the acceptance criteria hold and the checks pass.
-- `coop report blocked "<report>"`: you need an answer, a decision or access you don't have. Put the question there, with the options you see and the one you recommend, then stop. The answer arrives as your next message.
+- `coop report blocked "<report>"`: you need an answer, a decision or access you don't have. Put the question there, with the options you see and the one you recommend, then end the turn. The answer arrives as your next message.
 
 Pass a long report on stdin (`coop report done - <<'EOF'`). Write it in English with these parts, `- none` when empty:
 
@@ -43,4 +43,4 @@ Never claim a check passed that you did not run.
 
 ## Verify-only tasks
 
-When the Brief says the task is a review (slug `verify-<slug>`): change nothing and commit nothing. Run `git switch --detach coop/<slug>` in your worktree, read the diff against the base branch, and run the checks the Brief names. Report `done` with a first line of `PASS`, `ISSUES` or `BLOCKED`, then the evidence. `ISSUES` lists every defect you can prove, each with file, line and the failing command or reasoning, not only the first. `BLOCKED` means the checks could not run; say why.
+When the task is a review (slug `v-…`, Notes `Verifies: coop/<slug>`): change nothing and commit nothing. Run `git switch --detach coop/<slug>` in your worktree, read the diff against the base branch, and run the checks the Brief names. Report `done` with a first line of `PASS`, `ISSUES` or `BLOCKED`, then the evidence. `ISSUES` lists every defect you can prove, each with file, line and the failing command or reasoning, not only the first. `BLOCKED` means the checks could not run; say why.

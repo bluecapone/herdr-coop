@@ -96,11 +96,11 @@ fn locate(repo: &Path, slug: &str) -> Option<(&'static str, PathBuf)> {
     })
 }
 
-fn find_task(repo: &Path, slug: &str) -> Result<(&'static str, PathBuf)> {
+pub fn find_task(repo: &Path, slug: &str) -> Result<(&'static str, PathBuf)> {
     locate(repo, slug).ok_or_else(|| anyhow!("{}/{slug}: no such task", name(repo)))
 }
 
-fn check_slug(slug: &str) -> Result<()> {
+pub fn check_slug(slug: &str) -> Result<()> {
     if !is_slug(slug) {
         bail!("{slug}: slug must match ^[a-z0-9][a-z0-9-]{{0,31}}$");
     }
@@ -121,7 +121,7 @@ fn refuse_if_working(paths: &Paths, repo: &Path, slug: &str) -> Result<Option<De
     Ok(term)
 }
 
-fn move_task(repo: &Path, slug: &str, to: &str) -> Result<PathBuf> {
+pub fn move_task(repo: &Path, slug: &str, to: &str) -> Result<PathBuf> {
     let (state, path) = find_task(repo, slug)?;
     if state == to {
         return Ok(path);
@@ -232,20 +232,40 @@ fn ticket(agent: &str, slug: &str, request: &str, from_todo: Option<&str>) -> St
     }
 }
 
+/// A verifier's slug: `v-<slug>`, or for a long slug its first 25 characters and a hash, so it
+/// stays within the 32-character limit and two long slugs sharing a prefix don't collide.
+pub fn verifier_slug(slug: &str) -> String {
+    if slug.len() <= 30 {
+        return format!("v-{slug}");
+    }
+    let hash = slug.bytes().fold(0x811c_9dc5_u32, |h, b| {
+        (h ^ u32::from(b)).wrapping_mul(0x0100_0193)
+    });
+    format!("v-{}-{:04x}", &slug[..25], hash & 0xffff)
+}
+
 pub fn cmd_add(
     paths: &Paths,
     repo: &str,
     slug: &str,
     agent: &str,
     from_todo: Option<&str>,
+    verify: bool,
     text: &[String],
 ) -> Result<()> {
     let repo = resolve_repo(paths, repo)?;
     check_slug(slug)?;
-    if let Some((state, _)) = locate(&repo, slug) {
+    let (slug, target) = match verify {
+        true => (verifier_slug(slug), Some(slug)),
+        false => (slug.to_owned(), None),
+    };
+    if let Some((state, _)) = locate(&repo, &slug) {
         bail!("{}/{slug} already exists in {state}/", name(&repo));
     }
-    let body = ticket(agent, slug, &read_text_arg(text)?, from_todo);
+    let mut body = ticket(agent, &slug, &read_text_arg(text)?, from_todo);
+    if let Some(target) = target {
+        body = set_section(&body, "Notes", &format!("Verifies: coop/{target}"));
+    }
     write_atomic(
         &tasks_dir(&repo).join("todo").join(format!("{slug}.md")),
         &body,
@@ -271,7 +291,7 @@ pub fn cmd_end(paths: &Paths, repo: &str, slug: &str) -> Result<()> {
     let Some(term) = refuse_if_working(paths, &repo, slug)? else {
         bail!("{}/{slug}: no live delegate", name(&repo));
     };
-    term.end()?;
+    term.end(paths)?;
     println!(
         "{}/{slug}: delegate {} ended; coop resume brings its session back",
         name(&repo),
@@ -445,7 +465,7 @@ pub fn cmd_sweep(paths: &Paths, dry_run: bool) -> Result<()> {
             if !dry_run {
                 move_task(&repo, &slug, "done")?;
                 if let Some(t) = term {
-                    t.end()?;
+                    t.end(paths)?;
                 }
             }
             let ended = term
@@ -474,7 +494,7 @@ pub fn cmd_sweep(paths: &Paths, dry_run: bool) -> Result<()> {
         let quiet = now - at.unwrap_or(now);
         if term.state != "working" && quiet > QUIET_SECONDS as f64 {
             if !dry_run {
-                term.end()?;
+                term.end(paths)?;
             }
             lines.push(format!(
                 "{}/{slug}: quiet {:.0} h, delegate {} ended (coop resume brings it back)",
@@ -508,5 +528,15 @@ mod tests {
         assert!(t.ends_with("## Notes\nSource: tasks/todo.md: an item\n"));
         assert_eq!(sources(&t).collect::<Vec<_>>(), ["an item"]);
         assert_eq!(sources(&ticket("omp", "x", "y", None)).count(), 0);
+    }
+
+    #[test]
+    fn verifier_slugs_fit() {
+        assert_eq!(verifier_slug("fix-it"), "v-fix-it");
+        let long = "a-very-long-slug-that-hits-the-cap";
+        let (a, b) = (verifier_slug(&long[..32]), verifier_slug(&long[..31]));
+        assert!(is_slug(&a) && is_slug(&b) && a.len() == 32, "{a}");
+        assert_ne!(a, b);
+        assert!(a.starts_with("v-a-very-long-slug-that-hit-"), "{a}");
     }
 }

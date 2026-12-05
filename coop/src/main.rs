@@ -3,9 +3,12 @@
 //! Each registered repo keeps its tasks in <repo>/.agent/tasks/{todo,doing,review,done}/<slug>.md:
 //! the folder is the state, the file holds the request, a "## Brief" and the delegate's "## Report".
 //! A delegate (omp or pi) works in the worktree <repo>/.wt/<slug> on branch coop/<slug>; coop daemon
-//! describes it in <state dir>/delegates/<repo-name>__<slug>.json, which is all coop reads of it.
+//! runs it and describes it in <state dir>/delegates/<repo-name>__<slug>.json, which is all the
+//! other commands read of it.
 
+mod client;
 mod consts;
+mod daemon;
 mod delegates;
 mod git;
 mod queue;
@@ -14,6 +17,7 @@ mod watch;
 
 use clap::{Parser, Subcommand, ValueEnum};
 use consts::Paths;
+use serde_json::json;
 use std::process::ExitCode;
 
 #[derive(Parser)]
@@ -34,7 +38,6 @@ enum RepoAction {
 }
 
 #[derive(Subcommand)]
-#[expect(dead_code, reason = "fields of the commands not ported yet")]
 enum Command {
     /// register repos: add|rm <path>, ls
     Repo {
@@ -52,6 +55,9 @@ enum Command {
         /// who works it
         #[arg(long, value_parser = ["omp", "pi"], default_value = "omp")]
         agent: String,
+        /// file the read-only verifier of <slug> instead (slug v-<slug>, shortened when long)
+        #[arg(long)]
+        verify: bool,
         text: Vec<String>,
     },
     /// write a task's ## Brief (from args or stdin)
@@ -60,16 +66,16 @@ enum Command {
         slug: String,
         text: Vec<String>,
     },
-    /// todo -> doing: worktree, branch coop/<slug>, delegate omp
+    /// todo -> doing: worktree, branch coop/<slug>, a delegate on a fresh session
     Start { repo: String, slug: String },
-    /// relaunch an ended delegate with its omp session
+    /// bring back an ended or gone delegate with its session
     Resume {
         repo: String,
         slug: String,
         #[arg(long)]
         message: Option<String>,
     },
-    /// end a quiet delegate's terminal (its session stays resumable)
+    /// stop a quiet delegate (its session stays resumable)
     End { repo: String, slug: String },
     /// move a task between states (never while its delegate works)
     Move {
@@ -96,27 +102,30 @@ enum Command {
         /// seconds; 0 waits forever
         #[arg(long, default_value_t = 0)]
         timeout: u64,
+        /// keep watching: one JSON line per event, then the fleet's counts
+        #[arg(long, conflicts_with = "timeout")]
+        follow: bool,
     },
     /// open tasks/todo.md items no task cites yet
     Scan,
     /// leave a note that wakes the coordinator (cron jobs)
     Note { text: Vec<String> },
-    /// start the coordinator terminal (Hermes, profile coopdinator) if it isn't running
+    /// check that coop daemon is up and show the fleet
     Up,
-    /// run the coordinator daemon in the foreground
+    /// hold the delegates (foreground; run by the systemd user service)
     Daemon,
-    /// send a message to a task's delegate (text from args or stdin)
+    /// send a message to a task's delegate: steers a working turn, else starts one (text from args or stdin)
     Send {
         repo: String,
         slug: String,
         text: Vec<String>,
     },
-    /// show a task's delegate terminal in Herdr
+    /// take a task's delegate over in this terminal; quitting hands it back
     Attach { repo: String, slug: String },
-    /// write a task's ## Report (from args or stdin)
+    /// a delegate ends its turn: write its ## Report (from args or stdin) and set done|blocked
     Report {
-        repo: String,
-        slug: String,
+        #[arg(value_parser = ["done", "blocked"])]
+        status: String,
         text: Vec<String>,
     },
 }
@@ -163,17 +172,39 @@ fn run(cmd: Command) -> anyhow::Result<()> {
             slug,
             from_todo,
             agent,
+            verify,
             text,
-        } => queue::cmd_add(&paths, &repo, &slug, &agent, from_todo.as_deref(), &text),
+        } => queue::cmd_add(
+            &paths,
+            &repo,
+            &slug,
+            &agent,
+            from_todo.as_deref(),
+            verify,
+            &text,
+        ),
         Command::Brief { repo, slug, text } => queue::cmd_brief(&paths, &repo, &slug, &text),
+        Command::Start { repo, slug } => {
+            client::cmd_delegate(&paths, "start", &repo, &slug, json!({}))
+        }
+        Command::Resume {
+            repo,
+            slug,
+            message,
+        } => client::cmd_delegate(&paths, "resume", &repo, &slug, json!({"message": message})),
         Command::End { repo, slug } => queue::cmd_end(&paths, &repo, &slug),
         Command::Move { repo, slug, state } => queue::cmd_move(&paths, &repo, &slug, &state),
         Command::Ls { json, all } => queue::cmd_ls(&paths, json, all),
         Command::Sweep { dry_run } => queue::cmd_sweep(&paths, dry_run),
-        Command::Watch { timeout } => watch::cmd_watch(&paths, timeout),
+        Command::Watch { follow: true, .. } => watch::cmd_watch_follow(&paths),
+        Command::Watch { timeout, .. } => watch::cmd_watch(&paths, timeout),
         Command::Scan => queue::cmd_scan(&paths),
         Command::Note { text } => watch::cmd_note(&paths, &text),
-        _ => anyhow::bail!("{name}: not ported yet"),
+        Command::Up => client::cmd_up(&paths),
+        Command::Daemon => daemon::cmd_daemon(paths),
+        Command::Send { repo, slug, text } => client::cmd_send(&paths, &repo, &slug, &text),
+        Command::Attach { repo, slug } => client::cmd_attach(&paths, &repo, &slug),
+        Command::Report { status, text } => client::cmd_report(&paths, &status, &text),
     }
 }
 

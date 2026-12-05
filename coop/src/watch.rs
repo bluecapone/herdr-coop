@@ -137,8 +137,8 @@ fn notes(paths: &Paths) -> Vec<(PathBuf, String)> {
         .collect()
 }
 
-/// What changed between two snapshots that the coordinator must act on. A finished or blocked
-/// delegate's event carries its report.
+/// What changed between two snapshots that the coordinator must act on. A finished, blocked or
+/// failed delegate's event carries its report (for `error`, why the turn failed).
 fn diff(old: &Value, new: &Value, reports: &BTreeMap<String, Option<&str>>) -> Vec<Value> {
     let none = Map::new();
     let old_d = old
@@ -154,11 +154,11 @@ fn diff(old: &Value, new: &Value, reports: &BTreeMap<String, Option<&str>>) -> V
             .unwrap_or(&Value::Null);
         let status = &d["status"];
         // a turn ended, or the delegate needs someone; idle after done only means the user looked
-        let wakes = matches!(status.as_str(), Some("done" | "blocked" | "error"))
+        let wakes = matches!(status.as_str(), Some("done" | "blocked" | "error" | "gone"))
             || (status == "idle" && (before == "working" || before.is_null()));
         if status != before && wakes {
             let mut e = json!({"kind": "delegate", "task": key, "status": status, "was": before});
-            if let (Some("done" | "blocked"), Some(Some(report))) =
+            if let (Some("done" | "blocked" | "error" | "gone"), Some(Some(report))) =
                 (status.as_str(), reports.get(key))
             {
                 e["report"] = json!(report);
@@ -204,6 +204,32 @@ pub fn cmd_watch(paths: &Paths, timeout: u64) -> Result<()> {
         if deadline.is_some_and(|d| now_secs() > d) {
             println!("no events");
             return Ok(());
+        }
+        std::thread::sleep(Duration::from_secs(POLL_SECONDS));
+    }
+}
+
+/// Watch rounds until killed: each event as a JSON line with its time, then the fleet's counts.
+/// One follower at a time: a second one would steal the first one's events.
+pub fn cmd_watch_follow(paths: &Paths) -> Result<()> {
+    fs::create_dir_all(&paths.state_dir)?;
+    let lock = fs::File::create(paths.state_dir.join("watch.lock"))?;
+    if lock.try_lock().is_err() {
+        eprintln!("watch already running");
+        std::process::exit(1);
+    }
+    loop {
+        let round = watch_round(paths)?;
+        if !round.events.is_empty() {
+            let at = chrono::Local::now().format("%Y-%m-%dT%H:%M:%S").to_string();
+            for e in round.events {
+                let mut line = Map::from_iter([("at".to_owned(), json!(at))]);
+                line.extend(e.as_object().cloned().unwrap_or_default());
+                println!("{}", py_json(&Value::Object(line), false));
+            }
+            let fleet =
+                json!({"kind": "fleet", "doing": round.doing, "cap": CAP, "todo": round.todo});
+            println!("{}", py_json(&fleet, false));
         }
         std::thread::sleep(Duration::from_secs(POLL_SECONDS));
     }
