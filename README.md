@@ -72,11 +72,12 @@ Copies, not forks: update them from their source.
 | `cc-board`, `cc-inbox`, `cc-tasks`, `cc-status`, `cc-start`, `cc-handoff`, `cc-settings`, `cc-standup` | [digitaltracer/herdr-plugins](https://github.com/digitaltracer/herdr-plugins) (Command Center), patched | MIT |
 | `forge-*` (7) | own | |
 | `coopdinator-agents` | [petekp/coordinator](https://github.com/petekp/coordinator) `herdr/` @ f4557f1, without its fleet-watcher idle rule, plus the `coop.todo` count | MIT |
+| `spaces-sidebar` | [stefanoginella/herdr-powertools](https://github.com/stefanoginella/herdr-powertools) @ 343d2a1, its header's + makes the new space in the shown space's folder (search `herdr-coop patch` in `main.js`) | Apache-2.0 |
 | `coop-button`, `coop-tab-button`, `coop-center-toggle`, `coop-prompts` | own (`coop-center-toggle`'s icons are Command Center's) | |
 
 `better-icons` isn't in the layout: only munza's `better-files` reads it. `file-icons` isn't either, but `filetree` draws its icons from `mods/file-icons/icons/`.
 
-Not vendored: the Power Tools mods and `pluck` ([rmarganti/herdr-app-pluck](https://github.com/rmarganti/herdr-app-pluck), a Rust tool with a mod).
+Not vendored: the other Power Tools mods and `pluck` ([rmarganti/herdr-app-pluck](https://github.com/rmarganti/herdr-app-pluck), a Rust tool with a mod).
 
 ## Install
 
