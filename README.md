@@ -104,25 +104,27 @@ herdr-app do layout.switch '{"name":"herdr-coop"}'
 
 ## coopdinator
 
-A coordinator for a fleet of omp delegates. The coordinator is Hermes (profile `coopdinator`, `hermes/profile/SOUL.md`
-and the skill `hermes/skills/coopdinator`); its tool is `hermes/bin/coop` (Python, standard library). `coop up` starts it
-in a Herdr terminal labelled `coop.role=coordinator`.
+A coordinator for a fleet of omp or pi delegates. The coordinator is an omp (or pi) session with the `coop` extension
+(`omp/extensions/coop.ts`) switched on; its tool is `coop` (Rust, `coop/`). Herdr is not involved: the
+`coopdinator-agents` mod reads the state files in `~/.local/state/coopdinator`.
 
+- Coordinator: `/coop on` in a session (or `omp "/coop on"`) loads the `coopdinator` skill and runs `coop watch --follow`
+  in the background; each event arrives as a follow-up message. Only one session at a time holds the watch. `/coop off`
+  stops it. Once a day after 09:00 the extension leaves a daily note (sweep, fleet, `tasks/todo.md` items no task cites
+  yet).
 - Queue: each registered repo (`coop repo add <path>`) keeps `.agent/tasks/{todo,doing,review,done}/<slug>.md`. The
   folder is the state; the file holds the request, a `## Brief` and the delegate's `## Report` (Questions for the user,
-  Issues, Findings). Anyone files work by writing to `todo/`; only the coordinator moves files.
-- Delegates: `coop start` runs an interactive omp (`COOP_DELEGATE=1`) in the worktree `.wt/<slug>` on branch
-  `coop/<slug>`, at most three at once. With `COOP_DELEGATE` set, `coop` only files and reads (`add`, `ls`, `scan`,
-  `note`). You merge; `coop sweep` then moves the task to `done/`.
-- Events: `coop watch` exits on the first thing to act on (a delegate's turn ended, a new task, a note), so the coordinator
-  runs it as a background process that wakes it. `coop ls` refreshes the sidebar counts.
-- Cron: `hermes/scripts/coop-daily.sh` (a Hermes cron job without an agent) leaves one daily note with the sweep, the fleet
-  and the `tasks/todo.md` items no task cites yet (`coop scan`). The job lives in the profile's state; the
-  `coopDaily` activation in `~/nix-config/home/dotfiles.nix` creates it (09:00 Europe/Lisbon) when it is missing. The
-  Hermes gateway runs it.
+  Issues, Findings). Anyone files work with `coop add`; only the coordinator moves files. `coop add <repo> --verify
+  <slug>` files a verifier task `v-<slug>`.
+- Delegates: `coop daemon` (the `coop-daemon` systemd user service) holds them: `omp` or `pi` in RPC mode
+  (`COOP_DELEGATE=1`), in the worktree `.wt/<slug>` on branch `coop/<slug>`, at most ten at once, 90 minutes per turn.
+  `coop start <repo> <slug>` starts one, `coop send <repo> <slug>` steers it, and the delegate ends its turn with
+  `coop report done|blocked`. `coop attach <repo> <slug>` takes a delegate over in your terminal (aborting a running
+  turn); quitting hands it back. Sessions live in `~/.local/state/coopdinator/sessions`, so a restarted daemon resumes
+  the delegates that were working. You merge; `coop sweep` then moves the task to `done/`.
 
-`~/nix-config` links `coop` into `~/.local/bin` and the profile's `SOUL.md`, skill and `scripts/` into
-`~/.hermes/profiles/coopdinator`.
+`~/nix-config` installs `coop` and the service from this flake (input `herdr-coop`) and links the extension into
+`~/.omp/agent/extensions` and `~/.pi/agent/extensions`.
 
 ## Updating the layout
 

@@ -7,4 +7,4 @@ path = sys.argv[1]
 src = open(path).read().replace("CAP = 3 ", "CAP = 10 ", 1)
 sys.argv = ["coop"] + sys.argv[2:]
 exec(compile(src, path, "exec"), {"__name__": "__main__"})
-' "$here/../../hermes/bin/coop" "$@"
+' "$here/py/coop" "$@"
