@@ -78,6 +78,7 @@ export function delegatesRows(t, view) {
     .child(div().flex_none().text_color(t.dim).child(QUEUE.map((s) => `${c[s]} ${s}`).join(" · "))));
   const row = (d) => {
     const report = d.report?.trim();
+    const preview = report?.split("\n").find((l) => l.trim() && !l.startsWith("#"))?.trim();
     return h_flex().id(`coop-${d.repo}-${d.slug}`).px(8).h(40).flex_none().gap(9).items_center().rounded(8).cursor_pointer()
       .hover((s) => s.bg(t.hover))
       .tooltip(report || d.state)
@@ -92,7 +93,7 @@ export function delegatesRows(t, view) {
           .child(div().flex_shrink(1).min_w(0).truncate().text_size(13.5).text_color(d.state === "gone" ? t.muted : t.foreground).child(d.slug))
           .child(div().flex_1().min_w(0).truncate().text_size(10).text_color(t.dim).child(repoName(d.repo)))
           .child(div().flex_none().text_size(10).text_color(t.dim).child(ago(d.since, now))))
-        .child(div().truncate().text_size(11).text_color(t.muted).child(report ? report.split("\n")[0] : d.state)));
+        .child(div().truncate().text_size(11).text_color(t.muted).child(preview || d.state)));
   };
   const empty = !delegates.length && !queue.size
     ? [div().px(8).pb(6).text_size(12).text_color(t.dim).child("No delegates.")]
