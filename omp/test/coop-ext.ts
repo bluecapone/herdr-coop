@@ -15,8 +15,9 @@ const HOSTS = (process.env.HOSTS ?? "omp,pi").split(",") as ("omp" | "pi")[];
 const COORD_MARK = "You are Simão's coordinator for a fleet of coding delegates.";
 const DELEGATE_MARK = "You work one task from the coop queue.";
 
-// Fake model: records each chat request's system text and last user text.
-type Req = { system: string; user: string };
+// Fake model: records each chat request's system text, last user text and timing.
+// A last user text with "slowN" holds the reply N seconds, so a turn is still running.
+type Req = { system: string; user: string; start: number; done: number };
 const reqs: Req[] = [];
 const text = (c: unknown): string =>
 	typeof c === "string" ? c : Array.isArray(c) ? c.map((p: { text?: string }) => p.text ?? "").join("\n") : "";
@@ -27,10 +28,16 @@ const server = Bun.serve({
 		if (!new URL(req.url).pathname.endsWith("/chat/completions")) return Response.json({ data: [{ id: "mock-1", object: "model" }] });
 		const msgs: { role: string; content: unknown }[] = (await req.json()).messages ?? [];
 		const users = msgs.filter(m => m.role === "user");
-		reqs.push({
+		const r: Req = {
 			system: msgs.filter(m => m.role === "system" || m.role === "developer").map(m => text(m.content)).join("\n"),
 			user: text(users[users.length - 1]?.content),
-		});
+			start: Date.now(),
+			done: 0,
+		};
+		reqs.push(r);
+		const slow = msgs[msgs.length - 1]?.role === "user" ? /slow(\d+)/.exec(r.user) : null;
+		if (slow) await Bun.sleep(Number(slow[1]) * 1000);
+		r.done = Date.now();
 		const chunk = (delta: object, finish: string | null) =>
 			`data: ${JSON.stringify({ id: "c1", object: "chat.completion.chunk", created: 0, model: "mock-1", choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
 		const usage = { id: "c1", object: "chat.completion.chunk", created: 0, model: "mock-1", choices: [], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } };
@@ -198,8 +205,21 @@ async function coordinator(host: "omp" | "pi", root: string) {
 		await sleep(2500);
 		check(host, "lone fleet line sends nothing", reqs.length === r0);
 
-		// Watcher dying unexpectedly is restarted.
+		// An event arriving mid-reply waits for the running turn, then gets its own follow-up turn.
 		let m = a.frames.length;
+		r0 = reqs.length;
+		await a.prompt("slow4 busy-turn");
+		const busy = await until("slow turn reaches model", () => reqAfter(r0, r => r.user.includes("slow4 busy-turn")));
+		const sentMidReply = busy.done === 0;
+		appendFileSync(feed, `${JSON.stringify({ kind: "delegate", task: "repo/mid-reply", status: "blocked", was: "working" })}\n`);
+		const mid = await until("mid-reply event turn", () => reqAfter(r0, r => r.user.includes("repo/mid-reply")), 30000);
+		const errors = a.frames.slice(m).filter(f => String(f.type).includes("error") || (f.type === "response" && f.success === false));
+		check(host, "mid-reply event waits for the running turn", sentMidReply && mid.start >= busy.done, `sent mid-reply ${sentMidReply}, event at ${mid.start}, busy done ${busy.done}`);
+		check(host, "mid-reply event reaches model with coordinator skill", mid.system.includes(COORD_MARK));
+		check(host, "mid-reply event: no error", !errors.length && !a.notices(m).some(n => n.includes("not delivered")), JSON.stringify(errors).slice(0, 300));
+
+		// Watcher dying unexpectedly is restarted.
+		m = a.frames.length;
 		process.kill(pid1, "SIGKILL");
 		const pid2 = await until("restarted watcher", () => readPid() !== pid1 && readPid());
 		check(host, "dead watcher restarts", alive(pid2) && a.notices(m).some(n => n.includes("restarting")));

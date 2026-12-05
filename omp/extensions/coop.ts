@@ -11,13 +11,12 @@ import { createInterface } from "node:readline";
 
 interface Ctx {
 	ui: { notify(msg: string, type?: "info" | "warning" | "error"): void };
-	isIdle(): boolean;
 }
 interface Api {
 	on(event: "before_agent_start", handler: (event: { systemPrompt?: string | string[] }) => unknown): void;
 	on(event: "session_shutdown", handler: () => unknown): void;
 	registerCommand(name: string, opts: { description: string; handler: (args: string, ctx: Ctx) => Promise<void> }): void;
-	sendUserMessage(content: string, opts?: { deliverAs: "followUp" }): void;
+	sendUserMessage(content: string, opts?: { deliverAs: "followUp" }): unknown;
 }
 
 const BATCH_MS = 1000;
@@ -89,11 +88,20 @@ export default function coop(pi: Api) {
 
 	const notify = (msg: string, type: "info" | "warning" | "error" = "info") => ctx?.ui.notify(msg, type);
 
-	// omp queues an explicit followUp even when idle (no turn starts); pi and omp both start a turn
-	// for a bare sendUserMessage while idle, so pick by state.
-	const deliver = (text: string) => {
-		if (!ctx || ctx.isIdle()) pi.sendUserMessage(text);
-		else pi.sendUserMessage(text, { deliverAs: "followUp" });
+	// One call per host that never loses the message, whatever state the session is in when it lands:
+	// - pi: deliverAs followUp starts a turn when idle and queues behind the run when streaming;
+	//   a bare call while streaming is refused ("Agent is already processing").
+	// - omp: a bare call starts a turn when idle and steers into the run when streaming (omp covers the
+	//   idle/streaming race itself); an explicit followUp while idle is queued but starts no turn.
+	// sendMessage(triggerTurn) would fit both, but omp skips before_agent_start for those turns, so
+	// the coordinator skill would be missing. Only omp's API carries `logger`.
+	// pi swallows send errors (its runtime reports them itself); omp may return a rejected promise.
+	const deliver = async (text: string) => {
+		try {
+			await ("logger" in pi ? pi.sendUserMessage(text) : pi.sendUserMessage(text, { deliverAs: "followUp" }));
+		} catch (err) {
+			notify(`coop: event not delivered: ${err instanceof Error ? err.message : err}\n${text}`, "error");
+		}
 	};
 
 	const flush = () => {
