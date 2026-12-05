@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "rust-anything": {
+      "commit": "50989ccfaad23989a3205a2cc788ab950d09ca5c",
+      "computedHash": "658997431b2fb390ecb44bbf6187e793734a28de6b38be1eb824ddc530aca24a",
+      "skillPath": "skills/rust-anything/SKILL.md",
+      "source": "erkamyaman/rust-anything",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
