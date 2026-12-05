@@ -1,0 +1,52 @@
+{"name": "repo-ls", "args": ["repo", "ls"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "repo-add-gamma", "args": ["repo", "add", "gamma"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "repo-add-again", "args": ["repo", "add", "alpha/.agent"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "repo-add-plain", "args": ["repo", "add", "plain"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "repo-rm-beta", "args": ["repo", "rm", "beta"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "repo-rm-unregistered", "args": ["repo", "rm", "gamma"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "repo-add-delta", "args": ["repo", "add", "delta"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "add-exists", "args": ["add", "alpha", "a", "again"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "add-bad-slug", "args": ["add", "alpha", "Bad_Slug", "x"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "add-unknown-repo", "args": ["add", "nope", "s", "x"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "add-gamma-unregistered", "args": ["add", "gamma", "s", "x"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "add-empty", "args": ["add", "alpha", "new-t"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}, "stdin": "  \n"}
+{"name": "brief-args", "args": ["brief", "alpha", "a", "Plan", "the", "thing"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "brief-stdin", "args": ["brief", "alpha", "b", "-"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}, "stdin": "\n\nNew plan\nline two\n\n"}
+{"name": "brief-by-path", "args": ["brief", "alpha/.agent/tasks", "open-d", "Fix it"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "brief-missing", "args": ["brief", "alpha", "zz", "x"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "brief-empty", "args": ["brief", "alpha", "a"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}, "stdin": ""}
+{"name": "move-todo-doing", "args": ["move", "alpha", "a", "doing"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "move-same", "args": ["move", "alpha", "a", "todo"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "move-done-unmerged", "args": ["move", "alpha", "open-d", "done"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "move-done-merged", "args": ["move", "alpha", "merged-c", "done"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "move-done-uncommitted", "args": ["move", "alpha", "fresh-f", "done"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "move-done-source-missing", "args": ["move", "alpha", "cited", "done"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "move-missing", "args": ["move", "beta", "nope", "review"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "move-master-repo", "args": ["move", "beta", "x", "done"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "scan", "args": ["scan"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "scan-empty", "args": ["scan"], "env": {"XDG_STATE_HOME": "nowhere", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "ls", "args": ["ls"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "ls-all", "args": ["ls", "--all"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "ls-json", "args": ["ls", "--json"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "ls-json-all", "args": ["ls", "--json", "--all"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "ls-empty", "args": ["ls"], "env": {"XDG_STATE_HOME": "nowhere", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "ls-all-empty", "args": ["ls", "--all"], "env": {"XDG_STATE_HOME": "nowhere", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "ls-json-delta", "args": ["ls", "--json"], "env": {"XDG_STATE_HOME": "stated", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "sweep-dry-run", "args": ["sweep", "--dry-run"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "sweep", "args": ["sweep"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "sweep-nothing", "args": ["sweep"], "env": {"XDG_STATE_HOME": "nowhere", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "sweep-delta", "args": ["sweep"], "env": {"XDG_STATE_HOME": "stated", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "watch-events", "args": ["watch", "--timeout", "1"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "watch-quiet", "args": ["watch", "--timeout", "1"], "env": {"XDG_STATE_HOME": "state2", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "watch-first", "args": ["watch", "--timeout", "1"], "env": {"XDG_STATE_HOME": "state3", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "note-args", "args": ["note", "hello", "wörld"], "env": {"XDG_STATE_HOME": "/tmp/coop-oracle-note", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "note-stdin", "args": ["note"], "env": {"XDG_STATE_HOME": "/tmp/coop-oracle-note", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}, "stdin": "  from cron\n"}
+{"name": "note-empty", "args": ["note", "-"], "env": {"XDG_STATE_HOME": "/tmp/coop-oracle-note", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}, "stdin": ""}
+{"name": "end-no-delegate", "args": ["end", "alpha", "b"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "end-bad-slug", "args": ["end", "alpha", "B"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}}
+{"name": "delegate-move-refused", "args": ["move", "alpha", "a", "doing"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "COOP_DELEGATE": "1"}}
+{"name": "delegate-sweep-refused", "args": ["sweep"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "COOP_DELEGATE": "1"}}
+{"name": "delegate-ls", "args": ["ls"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "COOP_DELEGATE": "1"}}
+{"name": "delegate-scan", "args": ["scan"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "COOP_DELEGATE": "1"}}
+{"name": "delegate-add-exists", "args": ["add", "alpha", "a", "x"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "COOP_DELEGATE": "1"}}
+{"name": "delegate-empty-flag", "args": ["move", "alpha", "a", "doing"], "env": {"XDG_STATE_HOME": "state", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "COOP_DELEGATE": ""}}

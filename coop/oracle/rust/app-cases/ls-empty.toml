@@ -1,0 +1,7 @@
+bin.name = "coop"
+args = ["ls"]
+env.add.GIT_CONFIG_GLOBAL = "/dev/null"
+env.add.GIT_CONFIG_NOSYSTEM = "1"
+env.add.XDG_STATE_HOME = "nowhere"
+status.code = 0
+fs.sandbox = true

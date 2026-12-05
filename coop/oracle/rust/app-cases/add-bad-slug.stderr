@@ -1,0 +1,1 @@
+coop: Bad_Slug: slug must match ^[a-z0-9][a-z0-9-]{0,31}$

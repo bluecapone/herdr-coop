@@ -2,14 +2,18 @@
 //!
 //! Each registered repo keeps its tasks in <repo>/.agent/tasks/{todo,doing,review,done}/<slug>.md:
 //! the folder is the state, the file holds the request, a "## Brief" and the delegate's "## Report".
-//! A delegate is an interactive omp in a Herdr terminal (labels coop.repo, coop.slug), working in
-//! the worktree <repo>/.wt/<slug> on branch coop/<slug>. The coordinator is the terminal labelled
-//! coop.role=coordinator (Hermes, profile coopdinator).
+//! A delegate (omp or pi) works in the worktree <repo>/.wt/<slug> on branch coop/<slug>; coop daemon
+//! describes it in <state dir>/delegates/<repo-name>__<slug>.json, which is all coop reads of it.
 
-#[allow(dead_code, reason = "read once the handlers are ported")]
 mod consts;
+mod delegates;
+mod git;
+mod queue;
+mod text;
+mod watch;
 
 use clap::{Parser, Subcommand, ValueEnum};
+use consts::Paths;
 use std::process::ExitCode;
 
 #[derive(Parser)]
@@ -30,7 +34,7 @@ enum RepoAction {
 }
 
 #[derive(Subcommand)]
-#[expect(dead_code, reason = "fields are read once the handlers are ported")]
+#[expect(dead_code, reason = "fields of the commands not ported yet")]
 enum Command {
     /// register repos: add|rm <path>, ls
     Repo {
@@ -45,6 +49,9 @@ enum Command {
         /// the tasks/todo.md item it comes from (checked when done)
         #[arg(long, value_name = "ITEM")]
         from_todo: Option<String>,
+        /// who works it
+        #[arg(long, value_parser = ["omp", "pi"], default_value = "omp")]
+        agent: String,
         text: Vec<String>,
     },
     /// write a task's ## Brief (from args or stdin)
@@ -114,27 +121,60 @@ enum Command {
     },
 }
 
+impl Command {
+    fn name(&self) -> &'static str {
+        match self {
+            Command::Repo { .. } => "repo",
+            Command::Add { .. } => "add",
+            Command::Brief { .. } => "brief",
+            Command::Start { .. } => "start",
+            Command::Resume { .. } => "resume",
+            Command::End { .. } => "end",
+            Command::Move { .. } => "move",
+            Command::Ls { .. } => "ls",
+            Command::Sweep { .. } => "sweep",
+            Command::Watch { .. } => "watch",
+            Command::Scan => "scan",
+            Command::Note { .. } => "note",
+            Command::Up => "up",
+            Command::Daemon => "daemon",
+            Command::Send { .. } => "send",
+            Command::Attach { .. } => "attach",
+            Command::Report { .. } => "report",
+        }
+    }
+}
+
 fn run(cmd: Command) -> anyhow::Result<()> {
-    let name = match cmd {
-        Command::Repo { .. } => "repo",
-        Command::Add { .. } => "add",
-        Command::Brief { .. } => "brief",
-        Command::Start { .. } => "start",
-        Command::Resume { .. } => "resume",
-        Command::End { .. } => "end",
-        Command::Move { .. } => "move",
-        Command::Ls { .. } => "ls",
-        Command::Sweep { .. } => "sweep",
-        Command::Watch { .. } => "watch",
-        Command::Scan => "scan",
-        Command::Note { .. } => "note",
-        Command::Up => "up",
-        Command::Daemon => "daemon",
-        Command::Send { .. } => "send",
-        Command::Attach { .. } => "attach",
-        Command::Report { .. } => "report",
-    };
-    anyhow::bail!("{name}: not ported yet")
+    let name = cmd.name();
+    // Delegates run with COOP_DELEGATE=1: they may file work, read the queue and report, never steer it.
+    let delegate = std::env::var_os("COOP_DELEGATE").is_some_and(|v| !v.is_empty());
+    if delegate && !["add", "ls", "scan", "note", "report"].contains(&name) {
+        anyhow::bail!("coop {name} is the coordinator's; a delegate writes its Report instead");
+    }
+    let paths = Paths::from_env()?;
+    match cmd {
+        Command::Repo { action, path } => {
+            let action = action.to_possible_value().expect("no skipped variants");
+            queue::cmd_repo(&paths, action.get_name(), &path)
+        }
+        Command::Add {
+            repo,
+            slug,
+            from_todo,
+            agent,
+            text,
+        } => queue::cmd_add(&paths, &repo, &slug, &agent, from_todo.as_deref(), &text),
+        Command::Brief { repo, slug, text } => queue::cmd_brief(&paths, &repo, &slug, &text),
+        Command::End { repo, slug } => queue::cmd_end(&paths, &repo, &slug),
+        Command::Move { repo, slug, state } => queue::cmd_move(&paths, &repo, &slug, &state),
+        Command::Ls { json, all } => queue::cmd_ls(&paths, json, all),
+        Command::Sweep { dry_run } => queue::cmd_sweep(&paths, dry_run),
+        Command::Watch { timeout } => watch::cmd_watch(&paths, timeout),
+        Command::Scan => queue::cmd_scan(&paths),
+        Command::Note { text } => watch::cmd_note(&paths, &text),
+        _ => anyhow::bail!("{name}: not ported yet"),
+    }
 }
 
 fn main() -> ExitCode {

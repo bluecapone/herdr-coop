@@ -1,0 +1,73 @@
+{
+  "schema": "rust-anything/app-cases@1",
+  "name": "coop",
+  "run": [
+    "sh",
+    "py-coop.sh"
+  ],
+  "normalize": [
+    "timestamps"
+  ],
+  "normalizers": {
+    "since": "1[0-9]{9}\\.[0-9]+"
+  },
+  "timeout_secs": 30,
+  "effects": {
+    "db_reset": "sh reset.sh",
+    "db_dump": "sh dump.sh"
+  },
+  "recorded": [
+    "repo-ls",
+    "repo-add-gamma",
+    "repo-add-again",
+    "repo-add-plain",
+    "repo-rm-beta",
+    "repo-rm-unregistered",
+    "repo-add-delta",
+    "add-exists",
+    "add-bad-slug",
+    "add-unknown-repo",
+    "add-gamma-unregistered",
+    "add-empty",
+    "brief-args",
+    "brief-stdin",
+    "brief-by-path",
+    "brief-missing",
+    "brief-empty",
+    "move-todo-doing",
+    "move-same",
+    "move-done-unmerged",
+    "move-done-merged",
+    "move-done-uncommitted",
+    "move-done-source-missing",
+    "move-missing",
+    "move-master-repo",
+    "scan",
+    "scan-empty",
+    "ls",
+    "ls-all",
+    "ls-json",
+    "ls-json-all",
+    "ls-empty",
+    "ls-all-empty",
+    "ls-json-delta",
+    "sweep-dry-run",
+    "sweep",
+    "sweep-nothing",
+    "sweep-delta",
+    "watch-events",
+    "watch-quiet",
+    "watch-first",
+    "note-args",
+    "note-stdin",
+    "note-empty",
+    "end-no-delegate",
+    "end-bad-slug",
+    "delegate-move-refused",
+    "delegate-sweep-refused",
+    "delegate-ls",
+    "delegate-scan",
+    "delegate-add-exists",
+    "delegate-empty-flag"
+  ]
+}

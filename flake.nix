@@ -13,8 +13,21 @@
         coop = pkgs.rustPlatform.buildRustPackage {
           pname = "coop";
           version = "0.1.0";
-          src = ./coop;
+          # coop add embeds the coordinator skill's ticket template, which lives outside the crate
+          src = pkgs.lib.fileset.toSource {
+            root = ./.;
+            fileset = pkgs.lib.fileset.unions [
+              ./coop/Cargo.toml
+              ./coop/Cargo.lock
+              ./coop/src
+              ./coop/tests
+              ./omp/skills/coopdinator/ticket-template.md
+            ];
+          };
+          cargoRoot = "coop";
+          buildAndTestSubdir = "coop";
           cargoLock.lockFile = ./coop/Cargo.lock;
+          nativeCheckInputs = [ pkgs.git ];
         };
         default = coop;
       });

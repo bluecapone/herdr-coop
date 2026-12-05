@@ -1,0 +1,9 @@
+{
+  "delegates": {},
+  "todo": [
+    "[CWD]/alpha/.agent/tasks/todo/a.md",
+    "[CWD]/alpha/.agent/tasks/todo/cited.md",
+    "[CWD]/beta/.agent/tasks/todo/x.md"
+  ],
+  "since": {}
+}

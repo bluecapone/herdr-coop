@@ -1,0 +1,2 @@
+alpha/merged-c: merged into main -> done/
+alpha/e: done; can go: git -C [CWD]/alpha worktree remove .wt/e && git -C [CWD]/alpha branch -d coop/e

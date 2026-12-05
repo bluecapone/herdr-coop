@@ -1,0 +1,8 @@
+bin.name = "coop"
+args = ["scan"]
+env.add.COOP_DELEGATE = "1"
+env.add.GIT_CONFIG_GLOBAL = "/dev/null"
+env.add.GIT_CONFIG_NOSYSTEM = "1"
+env.add.XDG_STATE_HOME = "state"
+status.code = 0
+fs.sandbox = true
