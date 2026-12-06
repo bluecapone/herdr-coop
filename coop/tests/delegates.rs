@@ -466,7 +466,7 @@ fn a_fix_round_briefs_after_moving_back_to_todo_and_records_its_owner() {
     fs::create_dir_all(&bin).unwrap();
     fs::write(
         bin.join("pi"),
-        "#!/usr/bin/env bash\nwhile IFS= read -r l; do\n  id=$(printf '%s' \"$l\" | sed -n 's/.*\"id\":\"\\([^\"]*\\)\".*/\\1/p')\n  \
+        "#!/bin/sh\nwhile IFS= read -r l; do\n  id=$(printf '%s' \"$l\" | sed -n 's/.*\"id\":\"\\([^\"]*\\)\".*/\\1/p')\n  \
          [ -n \"$id\" ] && printf '{\"type\":\"response\",\"id\":\"%s\",\"success\":true,\"data\":{\"sessionId\":\"s1\"}}\\n' \"$id\"\ndone\n",
     )
     .unwrap();
