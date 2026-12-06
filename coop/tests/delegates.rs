@@ -3,7 +3,7 @@
 //! delegate goes through `coop daemon`, which needs no omp or pi for a delegate it does not run.
 
 use std::fs;
-use std::io::{BufRead as _, BufReader};
+use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::PathBuf;
 use std::process::{Child, Command, Output, Stdio};
@@ -502,4 +502,50 @@ fn a_fix_round_briefs_after_moving_back_to_todo_and_records_its_owner() {
     assert_eq!(rec["state"], "working", "{rec}");
     assert_eq!(rec["owner"], "own-1", "{rec}");
     assert_eq!(rec["terminal"], "term-own-1", "{rec}");
+}
+
+/// The recorded brief-stdin and brief-by-path cases now hit the todo/ guard; their success paths live here.
+#[test]
+fn brief_from_stdin_by_path_replaces_the_brief_and_keeps_the_report() {
+    let f = Fixture::new();
+    let todo = f.alpha().join(".agent/tasks/todo/a.md");
+    fs::write(
+        &todo,
+        "# a\n\nDo a.\n\n## Brief\nOld plan\n\n## Report\n\n### Issues\n- broken\n",
+    )
+    .unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_coop"))
+        .args(["brief", "alpha/.agent/tasks", "a", "-"])
+        .current_dir(&f.root)
+        .env("XDG_STATE_HOME", f.root.join("state"))
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(b"New plan\nline two\n")
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        "alpha/a: Brief written\n"
+    );
+    let text = fs::read_to_string(&todo).unwrap();
+    assert!(text.contains("## Brief\nNew plan\nline two\n"), "{text}");
+    assert!(!text.contains("Old plan"), "{text}");
+    assert!(
+        text.contains("## Report\n\n### Issues\n- broken\n"),
+        "{text}"
+    );
 }
