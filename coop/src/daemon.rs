@@ -13,7 +13,7 @@ use crate::delegates;
 use crate::git::{default_branch, ensure_excluded, git};
 use crate::queue::{find_task, move_task, name, resolve_repo};
 use crate::text::{lines, sections, set_section, strip, write_atomic};
-use crate::watch::log_event;
+use crate::watch::{is_owner_id, log_event};
 use anyhow::{Context as _, Result, anyhow, bail};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -41,6 +41,9 @@ const CONTINUE: &str = "Your previous turn was interrupted before it finished (t
 your process restarted). Check the worktree's state, carry on with the task, and end the turn with \
 `coop report done|blocked`.";
 
+/// The coordinator session giving a delegate work, and its Herdr terminal.
+type Owner<'a> = Option<(&'a str, Option<&'a str>)>;
+
 /// A delegate file, `<state dir>/delegates/<repo-name>__<slug>.json`.
 #[derive(Serialize, Deserialize, Clone, Default)]
 pub struct Record {
@@ -53,6 +56,11 @@ pub struct Record {
     pub state: String,
     pub since: String,
     pub report: Option<String>,
+    /// The coordinator session that last gave it work (start, resume, send), and its terminal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub terminal: Option<String>,
 }
 
 #[derive(Default)]
@@ -448,7 +456,7 @@ impl Daemon {
                 || matches!(m["stopReason"].as_str(), Some("aborted" | "error"))
         });
         if interrupted {
-            self.prompt(d, CONTINUE)?;
+            self.prompt(d, CONTINUE, None)?;
         } else {
             self.set_state(d, &mut d.st(), "idle", None);
         }
@@ -468,13 +476,20 @@ impl Daemon {
     }
 
     /// Delivers a message: a new turn when idle, a steer into the running one when busy.
-    /// `streamingBehavior` keeps it safe on both hosts if the turn ends meanwhile.
-    fn prompt(self: &Arc<Self>, d: &Arc<Del>, msg: &str) -> Result<&'static str> {
+    /// `streamingBehavior` keeps it safe on both hosts if the turn ends meanwhile. A new owner is
+    /// written with the `working` state, so it never sees the previous owner's finished turn.
+    fn prompt(self: &Arc<Self>, d: &Arc<Del>, msg: &str, owner: Owner) -> Result<&'static str> {
         let started = {
             let mut g = d.st();
+            if let Some((id, terminal)) = owner {
+                g.rec.owner = Some(id.to_owned());
+                g.rec.terminal = terminal.map(str::to_owned);
+            }
             let idle = !g.busy;
             if idle {
                 self.begin_turn(d, &mut g);
+            } else if owner.is_some() {
+                self.save(d, &g);
             }
             idle
         };
@@ -557,7 +572,7 @@ impl Daemon {
             .ok_or_else(|| anyhow!("{}/{slug}: no live delegate", name(repo)))
     }
 
-    fn cmd_start(self: &Arc<Self>, repo: &Path, slug: &str) -> Result<String> {
+    fn cmd_start(self: &Arc<Self>, repo: &Path, slug: &str, owner: Owner) -> Result<String> {
         let _q = lock(&self.queue);
         let (state, task) = find_task(repo, slug)?;
         let n = name(repo);
@@ -614,6 +629,8 @@ impl Daemon {
             agent: agent.to_owned(),
             state: "working".to_owned(),
             since: now_iso(),
+            owner: owner.map(|(id, _)| id.to_owned()),
+            terminal: owner.and_then(|(_, t)| t).map(str::to_owned),
             ..Record::default()
         });
         let _op = lock(&d.op);
@@ -624,7 +641,10 @@ impl Daemon {
             task.display(),
             wt.display(),
         );
-        if let Err(e) = self.spawn(&d, None).and_then(|()| self.prompt(&d, &prompt)) {
+        if let Err(e) = self
+            .spawn(&d, None)
+            .and_then(|()| self.prompt(&d, &prompt, owner))
+        {
             self.stop_child(&d);
             d.st().ended = true;
             lock(&self.dels).remove(&d.address);
@@ -648,6 +668,7 @@ impl Daemon {
         repo: &Path,
         slug: &str,
         message: Option<&str>,
+        owner: Owner,
     ) -> Result<String> {
         let _q = lock(&self.queue);
         let (state, mut task) = find_task(repo, slug)?;
@@ -694,7 +715,7 @@ impl Daemon {
         );
         let resumed = self
             .spawn(&d, Some(&id))
-            .and_then(|()| self.prompt(&d, message.unwrap_or(&default)));
+            .and_then(|()| self.prompt(&d, message.unwrap_or(&default), owner));
         if let Err(e) = resumed {
             self.set_state(&d, &mut d.st(), "gone", Some(format!("{e:#}")));
             return Err(e);
@@ -721,7 +742,13 @@ impl Daemon {
         }
     }
 
-    fn cmd_send(self: &Arc<Self>, repo: &Path, slug: &str, text: &str) -> Result<String> {
+    fn cmd_send(
+        self: &Arc<Self>,
+        repo: &Path,
+        slug: &str,
+        text: &str,
+        owner: Owner,
+    ) -> Result<String> {
         let d = self.need(repo, slug)?;
         let _op = lock(&d.op);
         self.live(&d)?;
@@ -729,7 +756,7 @@ impl Daemon {
             let id = d.st().rec.session_id.clone().unwrap_or_default();
             self.spawn(&d, Some(&id))?;
         }
-        Ok(format!("{}: {}", d.task, self.prompt(&d, text)?))
+        Ok(format!("{}: {}", d.task, self.prompt(&d, text, owner)?))
     }
 
     /// `coop report` from the delegate: the task's ## Report now, its state when the turn ends.
@@ -862,6 +889,10 @@ impl Daemon {
         }
         let arg = |k: &str| req[k].as_str().unwrap_or_default();
         let cmd = arg("cmd");
+        let owner = req["owner"]
+            .as_str()
+            .filter(|o| is_owner_id(o))
+            .map(|o| (o, req["terminal"].as_str()));
         if cmd == "ping" {
             return Ok(json!({"pid": std::process::id()}));
         }
@@ -871,10 +902,10 @@ impl Daemon {
             bail!("{slug}: not a slug");
         }
         let message = match cmd {
-            "start" => self.cmd_start(&repo, slug)?,
-            "resume" => self.cmd_resume(&repo, slug, req["message"].as_str())?,
+            "start" => self.cmd_start(&repo, slug, owner)?,
+            "resume" => self.cmd_resume(&repo, slug, req["message"].as_str(), owner)?,
             "end" => self.cmd_end(&repo, slug)?,
-            "send" => self.cmd_send(&repo, slug, arg("text"))?,
+            "send" => self.cmd_send(&repo, slug, arg("text"), owner)?,
             "report" => self.cmd_report(&repo, slug, arg("status"), arg("text"))?,
             "attach" => return self.cmd_attach(&repo, slug),
             "reattach" => self.cmd_reattach(&repo, slug)?,

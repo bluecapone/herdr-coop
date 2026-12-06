@@ -62,8 +62,30 @@ async function coop(args) {
 const attach = (d) => run("tab.new", { name: d.slug, folder: `${d.repo}/.wt/${d.slug}`, argv: ["coop", "attach", d.repo, d.slug] });
 const pick = (d) => ({ repo: d.repo, slug: d.slug });
 
-// The section under the agents: a header with the coordinator button, the queue per repo, a row per delegate.
-export function delegatesRows(t, view) {
+// One delegate: click attaches, right-click opens its menu. `nested` indents it under its coordinator's row.
+export function delegateRow(t, d, now, nested = false) {
+  const report = d.report?.trim();
+  const preview = report?.split("\n").find((l) => l.trim() && !l.startsWith("#"))?.trim();
+  return h_flex().id(`coop-${d.repo}-${d.slug}`).px(8).when(nested, (el) => el.pl(39)).h(40).flex_none().gap(9).items_center().rounded(8).cursor_pointer()
+    .hover((s) => s.bg(t.hover))
+    .tooltip(report || d.state)
+    .on_click(() => attach(d))
+    .on_mouse_down("right", (_e, cx) => {
+      cx.stop_propagation();
+      openOverlay({ mod: MOD, kind: "popup", at: "pointer", width: 180, height: 10 + 3 * MENU_ROW, props: { delegateMenu: pick(d) } });
+    })
+    .child(div().size(7).mx(3).flex_none().rounded(4).bg(stateColor(t, d.state)))
+    .child(v_flex().flex_1().min_w(0).justify_center()
+      .child(h_flex().gap(6).items_center()
+        .child(div().flex_shrink(1).min_w(0).truncate().text_size(13.5).text_color(d.state === "gone" ? t.muted : t.foreground).child(d.slug))
+        .child(div().flex_1().min_w(0).truncate().text_size(10).text_color(t.dim).child(repoName(d.repo)))
+        .child(div().flex_none().text_size(10).text_color(t.dim).child(ago(d.since, now))))
+      .child(div().truncate().text_size(11).text_color(t.muted).child(preview || d.state)));
+}
+
+// The section under the agents: a header with the coordinator button, the queue per repo, a row per
+// delegate whose coordinator (`terminal`) isn't among `listed`, the terminals with an agent row.
+export function delegatesRows(t, view, listed) {
   const { delegates, queue } = view.coop;
   const now = Date.now();
   const header = h_flex().id("coop-header").px(8).pt(12).h(38).flex_none().items_center().justify_between()
@@ -76,29 +98,10 @@ export function delegatesRows(t, view) {
   const queueRows = [...queue].map(([repo, c]) => h_flex().id(`coop-queue-${repo}`).px(8).h(22).flex_none().gap(8).items_center().text_size(11.5)
     .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(repoName(repo)))
     .child(div().flex_none().text_color(t.dim).child(QUEUE.map((s) => `${c[s]} ${s}`).join(" · "))));
-  const row = (d) => {
-    const report = d.report?.trim();
-    const preview = report?.split("\n").find((l) => l.trim() && !l.startsWith("#"))?.trim();
-    return h_flex().id(`coop-${d.repo}-${d.slug}`).px(8).h(40).flex_none().gap(9).items_center().rounded(8).cursor_pointer()
-      .hover((s) => s.bg(t.hover))
-      .tooltip(report || d.state)
-      .on_click(() => attach(d))
-      .on_mouse_down("right", (_e, cx) => {
-        cx.stop_propagation();
-        openOverlay({ mod: MOD, kind: "popup", at: "pointer", width: 180, height: 10 + 3 * MENU_ROW, props: { delegateMenu: pick(d) } });
-      })
-      .child(div().size(7).mx(3).flex_none().rounded(4).bg(stateColor(t, d.state)))
-      .child(v_flex().flex_1().min_w(0).justify_center()
-        .child(h_flex().gap(6).items_center()
-          .child(div().flex_shrink(1).min_w(0).truncate().text_size(13.5).text_color(d.state === "gone" ? t.muted : t.foreground).child(d.slug))
-          .child(div().flex_1().min_w(0).truncate().text_size(10).text_color(t.dim).child(repoName(d.repo)))
-          .child(div().flex_none().text_size(10).text_color(t.dim).child(ago(d.since, now))))
-        .child(div().truncate().text_size(11).text_color(t.muted).child(preview || d.state)));
-  };
   const empty = !delegates.length && !queue.size
     ? [div().px(8).pb(6).text_size(12).text_color(t.dim).child("No delegates.")]
     : [];
-  return [header, ...queueRows, ...delegates.map(row), ...empty];
+  return [header, ...queueRows, ...delegates.filter((d) => !listed.has(d.terminal)).map((d) => delegateRow(t, d, now)), ...empty];
 }
 
 const menuItem = (t, id, glyph, label, click) => h_flex().id(id).h(MENU_ROW).px(8).gap(9).rounded(7).items_center().text_color(t.foreground)

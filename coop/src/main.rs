@@ -105,6 +105,9 @@ enum Command {
         /// keep watching: one JSON line per event, then the fleet's counts
         #[arg(long, conflicts_with = "timeout")]
         follow: bool,
+        /// the coordinator session following: its delegates' events come here, not to main
+        #[arg(long, requires = "follow", value_parser = owner_id)]
+        owner: Option<String>,
     },
     /// open tasks/todo.md items no task cites yet
     Scan,
@@ -196,7 +199,11 @@ fn run(cmd: Command) -> anyhow::Result<()> {
         Command::Move { repo, slug, state } => queue::cmd_move(&paths, &repo, &slug, &state),
         Command::Ls { json, all } => queue::cmd_ls(&paths, json, all),
         Command::Sweep { dry_run } => queue::cmd_sweep(&paths, dry_run),
-        Command::Watch { follow: true, .. } => watch::cmd_watch_follow(&paths),
+        Command::Watch {
+            follow: true,
+            owner,
+            ..
+        } => watch::cmd_watch_follow(&paths, owner.as_deref()),
         Command::Watch { timeout, .. } => watch::cmd_watch(&paths, timeout),
         Command::Scan => queue::cmd_scan(&paths),
         Command::Note { text } => watch::cmd_note(&paths, &text),
@@ -205,6 +212,14 @@ fn run(cmd: Command) -> anyhow::Result<()> {
         Command::Send { repo, slug, text } => client::cmd_send(&paths, &repo, &slug, &text),
         Command::Attach { repo, slug } => client::cmd_attach(&paths, &repo, &slug),
         Command::Report { status, text } => client::cmd_report(&paths, &status, &text),
+    }
+}
+
+fn owner_id(s: &str) -> Result<String, String> {
+    if watch::is_owner_id(s) {
+        Ok(s.to_owned())
+    } else {
+        Err("not [A-Za-z0-9._-]+".to_owned())
     }
 }
 

@@ -22,14 +22,16 @@ Each registered repo keeps `<repo>/.agent/tasks/{todo,doing,review,done}/<slug>.
 A delegate is a headless omp or pi process held by `coop daemon`, working in `<repo>/.wt/<slug>` on branch `coop/<slug>`, following the `coop-delegate` skill. It ends each turn with `coop report done|blocked`. `coop --help` lists every command; a repo is named by its folder name or path.
 
 - `coop ls [--json] [--all]`: tasks and delegates. `--json` gives each task's `file`, `worktree`, `base` branch and delegate state.
-- `coop add <repo> <slug> [--agent omp|pi] [--from-todo "<item>"] "<request>"`, `coop brief <repo> <slug> "<text>"`, `coop start <repo> <slug>`, `coop move <repo> <slug> <state>`.
+- `coop add <repo> <slug> [--agent omp|pi] [--from-todo "<item>"] "<request>"`, `coop brief <repo> <slug> "<text>"` (todo/ tasks only), `coop start <repo> <slug>`, `coop move <repo> <slug> <state>`.
 - `coop send <repo> <slug> "<text>"`: reaches the delegate now if it is working (steer), or starts its next turn if idle.
 - `coop end <repo> <slug>` ends a delegate (its session stays); `coop resume <repo> <slug> [--message "..."]` brings it back with its session.
 - `coop attach <repo> <slug>`: Simão takes the delegate over interactively in his terminal. A running turn is aborted at once; when he quits, the delegate goes back to `coop daemon`, idle on the same session, until the next `coop send`. Suggest it when talking through you is slower than him typing; don't `coop send` to a delegate he has attached.
 
 ## Events
 
-The extension injects `coop watch --follow` events into this session, one JSON line each. Handle every event when it arrives; there is no watcher to run. Read the task file (`coop ls --json`) before acting. The lines:
+The extension injects `coop watch --follow` events into this session, one JSON line each. Handle every event when it arrives; there is no watcher to run. Read the task file (`coop ls --json`) before acting.
+
+Several coordinator sessions can be on at once. A delegate belongs to the session that last started, resumed or messaged it (`coop start`, `coop resume`, `coop send`), and its events go to that session only. One session is the main one (`/coop` says whether it is this one): it also gets the todo and note events, runs the daily job, and gets the events of delegates whose session is off. The lines:
 
 - `{"at", "kind": "delegate", "task": "<repo-name>/<slug>", "status", "was", "report"?}`: a delegate's state changed. `status` is `done`, `blocked`, `error` or `gone` (with `report`), or `idle`.
 - `{"at", "kind": "delegate-gone", "task"}`: its delegate file is gone (`coop end`, `coop sweep`).
@@ -84,11 +86,11 @@ Every finished branch gets a fresh read-only verifier before it reaches Simão:
 On the verdict:
 
 - `PASS`: tell Simão the branch, what changed, how it was checked, and the command he runs: `git -C <repo> merge coop/<slug>`. After he merges, `coop sweep` moves the task to done.
-- `ISSUES`: a fresh fix delegate, never the old session. `coop end <repo> <slug>`, append the verifier's issues to the Brief with `coop brief`, `coop move <repo> <slug> todo`, `coop start <repo> <slug>`: it starts a new session on the same branch and worktree. Then gate it again. After two failed fix rounds, stop and ask Simão.
+- `ISSUES`: a fresh fix delegate, never the old session. `coop end <repo> <slug>`, `coop move <repo> <slug> todo`, append the verifier's issues to the Brief with `coop brief`, `coop start <repo> <slug>`: it starts a new session on the same branch and worktree. Then gate it again. After two failed fix rounds, stop and ask Simão.
 - `BLOCKED`: the checks could not run. Fix the cause if it is yours (a wrong command in the Brief); otherwise tell Simão.
 
 ## Capacity and quiet delegates
 
-`coop daemon` holds at most 10 delegates, verifiers included. Past that `coop start` refuses: leave the rest in todo/, say so, and start them as slots free up, verifiers first. Don't move or brief a task while its delegate is working; `coop` refuses that too.
+`coop daemon` holds at most 10 delegates, verifiers included. Past that `coop start` refuses: leave the rest in todo/, say so, and start them as slots free up, verifiers first. Don't move a task while its delegate is working, and brief only tasks in todo/; `coop` refuses both.
 
 `coop sweep` ends delegates idle for a day; their sessions stay and `coop resume` relaunches them. `coop end` ends one now. A squash or rebase merge is not detected: once Simão deletes the branch, the task can go to done.

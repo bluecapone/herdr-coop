@@ -48,11 +48,15 @@ const server = Bun.serve({
 });
 
 const FAKE_COOP = `#!/usr/bin/env bash
-# Fake coop: only 'watch --follow'. Holds the watch lock like the real one and relays lines the test appends to $COOP_STATE_DIR/feed.
-[ "\${1:-} \${2:-}" = "watch --follow" ] || { echo "fake coop: unsupported: $*" >&2; exit 2; }
-exec 9>"$COOP_STATE_DIR/watch.lock"
-flock -n 9 || { echo "watch already running" >&2; exit 1; }
+# Fake coop: only 'watch --follow --owner <id>'. Like the real one: refuses an owner another follower holds, and prints
+# {"kind":"main"} when it gets the main lock. Relays lines the test appends to $COOP_STATE_DIR/feed.
+[ "\${1:-} \${2:-} \${3:-}" = "watch --follow --owner" ] && [ -n "\${4:-}" ] || { echo "fake coop: unsupported: $*" >&2; exit 2; }
+exec 8>"$COOP_STATE_DIR/owner.lock"
+flock -n 8 || { echo "watch already running" >&2; exit 1; }
+echo "$4" > "$COOP_STATE_DIR/watch.owner"
 echo $$ > "$COOP_STATE_DIR/watch.pid"
+exec 9>"$COOP_STATE_DIR/watch.lock"
+flock -n 9 && echo '{"kind": "main"}'
 exec tail -n 0 -F "$COOP_STATE_DIR/feed"
 `;
 
@@ -233,24 +237,45 @@ async function coordinator(host: "omp" | "pi", root: string) {
 		const plain = await until("plain turn", () => reqAfter(r0, r => r.user.includes("plain-after-off")));
 		check(host, "off injects nothing", !plain.system.includes(COORD_MARK));
 
-		// Lock held by another session: stays off.
-		// One process holds the lock so killing it frees the lock (flock -c leaves a child holding it).
-		const holder = Bun.spawn(["bash", "-c", 'exec 9>"$0"; flock 9; echo held; exec sleep 60', join(state, "watch.lock")], { stdout: "pipe" });
-		await new Response(holder.stdout).body!.getReader().read();
+		check(host, "watcher owner is the session id", /^[A-Za-z0-9._-]+$/.test(readFileSync(join(state, "watch.owner"), "utf8").trim()));
+
+		// Another session holds the main lock: on, but not main, so no daily note.
+		// One process holds a lock so killing it frees the lock (flock -c leaves a child holding it).
+		const hold = (file: string) => {
+			const p = Bun.spawn(["bash", "-c", 'exec 9>"$0"; flock 9; echo held; exec sleep 60', join(state, file)], { stdout: "pipe" });
+			return new Response(p.stdout).body!.getReader().read().then(() => p);
+		};
+		const status = async () => {
+			const m = a.frames.length;
+			await a.prompt("/coop");
+			await until("status", () => a.notices(m).length > 0, 5000).catch(() => false);
+			return a.notices(m).join(" | ");
+		};
+		const mainHolder = await hold("watch.lock");
+		await a.prompt("/coop on");
+		const pidNotMain = await until("watcher pid", () => readPid() !== pid2 && readPid());
+		await sleep(1000);
+		const notMain = await status();
+		check(host, "main lock held: on, not main", notMain.startsWith("coop is on (not main"), notMain);
+		await a.prompt("/coop off");
+		mainHolder.kill("SIGKILL");
+		await mainHolder.exited;
+
+		// This session's owner already followed elsewhere: stays off.
+		const ownerHolder = await hold("owner.lock");
 		m = a.frames.length;
 		await a.prompt("/coop on");
-		await until("lock notice", () => a.notices(m).some(n => n.includes("coop already on in another session")), 5000).catch(() => false);
-		check(host, "lock held: notifies", a.notices(m).some(n => n.includes("coop already on in another session")), a.notices(m).join(" | "));
-		m = a.frames.length;
-		await a.prompt("/coop");
-		await until("status", () => a.notices(m).length > 0, 5000).catch(() => false);
-		check(host, "lock held: stays off", a.notices(m).some(n => n.startsWith("coop is off")), a.notices(m).join(" | "));
-		holder.kill("SIGKILL");
-		await holder.exited;
+		const sameSession = "coop is already on for this session in another process";
+		await until("owner notice", () => a.notices(m).some(n => n.includes(sameSession)), 5000).catch(() => false);
+		check(host, "owner held: notifies", a.notices(m).some(n => n.includes(sameSession)), a.notices(m).join(" | "));
+		const off = await status();
+		check(host, "owner held: stays off", off.startsWith("coop is off"), off);
+		ownerHolder.kill("SIGKILL");
+		await ownerHolder.exited;
 
 		// Back on: the daily line is not written twice in one day.
 		await a.prompt("/coop on");
-		const pid3 = await until("watcher pid again", () => readPid() !== pid2 && readPid());
+		const pid3 = await until("watcher pid again", () => readPid() !== pidNotMain && readPid());
 		await sleep(3000);
 		check(host, "daily line written once per day", dailyLines() === 1, `${dailyLines()} lines`);
 

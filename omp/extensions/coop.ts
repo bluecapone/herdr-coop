@@ -1,9 +1,11 @@
 // coop: the coopdinator in an omp or pi session.
-// Coordinator (COOP_DELEGATE unset): /coop on|off runs `coop watch --follow`, turns its event lines into
-// follow-up turns, injects the coopdinator skill and asks for the 09:00 daily note.
+// Coordinator (COOP_DELEGATE unset): /coop on|off runs `coop watch --follow --owner <session id>`, turns its
+// event lines into follow-up turns, injects the coopdinator skill and, in the main session, asks for the
+// 09:00 daily note.
 // Delegate (COOP_DELEGATE=1): injects the coop-delegate skill, nothing else.
 // Loads in omp (Bun) and upstream pi (Node): node: builtins only, host types declared structurally.
 import { type ChildProcess, spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -11,6 +13,7 @@ import { createInterface } from "node:readline";
 
 interface Ctx {
 	ui: { notify(msg: string, type?: "info" | "warning" | "error"): void };
+	sessionManager?: { getSessionId?(): string | undefined };
 }
 interface Api {
 	on(event: "before_agent_start", handler: (event: { systemPrompt?: string | string[] }) => unknown): void;
@@ -21,7 +24,7 @@ interface Api {
 
 const BATCH_MS = 1000;
 const DAILY_MS = 60_000;
-const DAILY_FIRST_MS = 2000; // first check once the watcher had time to fail on the lock
+const DAILY_FIRST_MS = 2000; // first check once the watcher had time to say it is main
 const DAILY_HOUR = 9;
 const RESTART_WINDOW_MS = 5 * 60_000;
 const RESTART_MAX = 3;
@@ -75,6 +78,10 @@ export default function coop(pi: Api) {
 	const eventsFile = join(stateDir, "events.jsonl");
 
 	let on = false;
+	// This session's id names its watcher (`coop watch --owner`); delegates it starts, resumes or
+	// messages report to it. The main watcher also gets todo, notes and orphaned delegates.
+	let owner = "";
+	let isMain = false;
 	let ctx: Ctx | undefined;
 	let watcher: ChildProcess | undefined;
 	let pending: string[] = [];
@@ -115,6 +122,14 @@ export default function coop(pi: Api) {
 
 	const onLine = (line: string) => {
 		if (!line.trim()) return;
+		let kind: unknown;
+		try {
+			kind = JSON.parse(line).kind;
+		} catch {}
+		if (kind === "main") {
+			isMain = true; // not an event: this watcher now also runs the main round
+			return;
+		}
 		const text = render(line);
 		if (text.startsWith("fleet:")) fleet = text;
 		else pending.push(text);
@@ -122,6 +137,7 @@ export default function coop(pi: Api) {
 	};
 
 	const dailyTick = () => {
+		if (!isMain) return;
 		const now = new Date();
 		if (now.getHours() < DAILY_HOUR) return;
 		const date = localDate(now);
@@ -147,6 +163,7 @@ export default function coop(pi: Api) {
 
 	const stop = () => {
 		on = false;
+		isMain = false;
 		const w = watcher;
 		watcher = undefined;
 		w?.kill("SIGTERM");
@@ -161,8 +178,9 @@ export default function coop(pi: Api) {
 
 	const startWatcher = () => {
 		restartTimer = undefined;
+		isMain = false;
 		let stderr = "";
-		const w = spawn("coop", ["watch", "--follow"], { stdio: ["ignore", "pipe", "pipe"] });
+		const w = spawn("coop", ["watch", "--follow", "--owner", owner], { stdio: ["ignore", "pipe", "pipe"] });
 		watcher = w;
 		w.stderr?.on("data", d => {
 			stderr += d;
@@ -175,7 +193,7 @@ export default function coop(pi: Api) {
 			watcher = undefined;
 			if (stderr.includes("watch already running")) {
 				stop();
-				notify("coop already on in another session", "warning");
+				notify("coop is already on for this session in another process", "warning");
 				return;
 			}
 			const now = Date.now();
@@ -209,6 +227,8 @@ export default function coop(pi: Api) {
 			const arg = args.trim();
 			if (arg === "on") {
 				if (on) return c.ui.notify("coop is already on in this session", "info");
+				const id = c.sessionManager?.getSessionId?.()?.replace(/[^A-Za-z0-9._-]/g, "_");
+				owner = id || randomUUID();
 				start();
 				c.ui.notify("coop on: watching the fleet", "info");
 			} else if (arg === "off") {
@@ -216,7 +236,9 @@ export default function coop(pi: Api) {
 				stop();
 				c.ui.notify("coop off", "info");
 			} else if (!arg) {
-				const state = on ? `on (watcher ${watcher?.pid ? `pid ${watcher.pid}` : "restarting"})` : "off";
+				const state = on
+					? `on (${isMain ? "main" : "not main"}, watcher ${watcher?.pid ? `pid ${watcher.pid}` : "restarting"})`
+					: "off";
 				c.ui.notify(`coop is ${state} in this session; the state is not kept across sessions`, "info");
 			} else {
 				c.ui.notify("usage: /coop on | off", "warning");

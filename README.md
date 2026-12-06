@@ -108,10 +108,12 @@ A coordinator for a fleet of omp or pi delegates. The coordinator is an omp (or 
 (`omp/extensions/coop.ts`) switched on; its tool is `coop` (Rust, `coop/`). Herdr is not involved: the
 `coopdinator-agents` mod reads the state files in `~/.local/state/coopdinator`.
 
-- Coordinator: `/coop on` in a session (or `omp "/coop on"`) loads the `coopdinator` skill and runs `coop watch --follow`
-  in the background; each event arrives as a follow-up message. Only one session at a time holds the watch. `/coop off`
-  stops it. Once a day after 09:00 the extension leaves a daily note (sweep, fleet, `tasks/todo.md` items no task cites
-  yet).
+- Coordinator: `/coop on` in a session (or `omp "/coop on"`) loads the `coopdinator` skill and runs `coop watch --follow
+  --owner <session id>` in the background; each event arrives as a follow-up message. Several sessions can be on at
+  once: each gets the events of the delegates it last started, resumed or messaged (`coop start|resume|send` record it
+  as the delegate's `owner`). The main session (the first one on; the next takes over when it stops) also gets new
+  tasks, notes and the events of delegates whose session is off, and once a day after 09:00 leaves a daily note (sweep,
+  fleet, `tasks/todo.md` items no task cites yet). `/coop off` stops it.
 - Queue: each registered repo (`coop repo add <path>`) keeps `.agent/tasks/{todo,doing,review,done}/<slug>.md`. The
   folder is the state; the file holds the request, a `## Brief` and the delegate's `## Report` (Questions for the user,
   Issues, Findings). Anyone files work with `coop add`; only the coordinator moves files. `coop add <repo> --verify

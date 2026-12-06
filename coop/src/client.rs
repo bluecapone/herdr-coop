@@ -4,6 +4,7 @@ use crate::consts::Paths;
 use crate::daemon::socket;
 use crate::queue::{check_slug, cmd_ls, resolve_repo};
 use crate::text::read_text_arg;
+use crate::watch::{Watcher, live_watchers};
 use anyhow::{Context as _, Result, anyhow, bail};
 use serde_json::{Value, json};
 use std::io::{BufRead as _, BufReader, Write as _};
@@ -36,7 +37,8 @@ pub fn request(paths: &Paths, req: &Value) -> Result<Value> {
     exchange(&mut connect(paths)?, req)
 }
 
-/// A request on a task's delegate; prints the daemon's message.
+/// A request on a task's delegate; prints the daemon's message. Run under a coordinator
+/// session (an ancestor process hosts a live watcher), the request names it as the owner.
 pub fn cmd_delegate(paths: &Paths, cmd: &str, repo: &str, slug: &str, extra: Value) -> Result<()> {
     let repo = resolve_repo(paths, repo)?;
     check_slug(slug)?;
@@ -44,9 +46,34 @@ pub fn cmd_delegate(paths: &Paths, cmd: &str, repo: &str, slug: &str, extra: Val
     if let (Some(req), Some(extra)) = (req.as_object_mut(), extra.as_object()) {
         req.extend(extra.clone());
     }
+    if let Some((owner, w)) = owner(paths) {
+        req["owner"] = json!(owner);
+        req["terminal"] = json!(w.terminal);
+    }
     let answer = request(paths, &req)?;
     println!("{}", answer["message"].as_str().unwrap_or_default());
     Ok(())
+}
+
+/// The live watcher whose host (the coordinator's omp) is an ancestor of this process.
+fn owner(paths: &Paths) -> Option<(String, Watcher)> {
+    let mut watchers: Vec<(String, Watcher)> = live_watchers(paths).into_iter().collect();
+    let mut pid = std::os::unix::process::parent_id();
+    while pid > 1 && !watchers.is_empty() {
+        if let Some(i) = watchers.iter().position(|(_, w)| w.host == pid) {
+            return Some(watchers.swap_remove(i));
+        }
+        // /proc/<pid>/stat: "<pid> (<comm>) <state> <ppid> ..."; comm may hold spaces or ')'
+        let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+        pid = stat
+            .rsplit_once(')')?
+            .1
+            .split_whitespace()
+            .nth(1)?
+            .parse()
+            .ok()?;
+    }
+    None
 }
 
 pub fn cmd_send(paths: &Paths, repo: &str, slug: &str, text: &[String]) -> Result<()> {

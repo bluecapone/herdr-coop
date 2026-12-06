@@ -277,8 +277,10 @@ pub fn cmd_add(
 pub fn cmd_brief(paths: &Paths, repo: &str, slug: &str, text: &[String]) -> Result<()> {
     let repo = resolve_repo(paths, repo)?;
     check_slug(slug)?;
-    refuse_if_working(paths, &repo, slug)?;
-    let (_, task) = find_task(&repo, slug)?;
+    let (state, task) = find_task(&repo, slug)?;
+    if state != "todo" {
+        bail!("{}/{slug} is in {state}/, not todo/", name(&repo));
+    }
     let old = fs::read_to_string(&task)?;
     write_atomic(&task, &set_section(&old, "Brief", &read_text_arg(text)?))?;
     println!("{}/{slug}: Brief written", name(&repo));

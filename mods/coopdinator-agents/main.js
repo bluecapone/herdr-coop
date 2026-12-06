@@ -8,7 +8,7 @@ import { icon } from "./icon.js";
 import { leadPanes, title } from "./tab-names.js";
 import { headerButton, initNewMenu, loadPrograms, newMenu } from "./new-agent.js";
 import { OTHER_TABS_GROUP, continued, otherTabs, splitTabs, tabRow, tabsSection, treeLines } from "./other-tabs.js";
-import { delegateEnd, delegateMenu, delegateSend, delegatesRows, initDelegates, initSend } from "./delegates.js";
+import { delegateEnd, delegateMenu, delegateRow, delegateSend, delegatesRows, initDelegates, initSend } from "./delegates.js";
 import { LABEL, palette, indexOf, nextIndex } from "./colors.js";
 import { v_flex, h_flex, InputState, Input, ScrollHandle } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, run, hc, theme, settings, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout } from "herdr";
@@ -537,9 +537,13 @@ export default class Agents extends View {
     setAgentOrder(list.map((a) => a.address));
 
     const { ownedBy, rest: unownedTabs } = collapsed ? { ownedBy: new Map(), rest: [] } : splitTabs(otherTabs(), pinned);
+    // Coop delegates whose `terminal` is this agent's: it started them, so they hang under it.
+    const delegatesOf = (address) => this.coop.delegates.filter((d) => d.terminal === address);
+    const now = Date.now();
     const withKids = (a, i) => {
       const subs = collapsed ? [] : this.tree(all, a.address);
-      const r = row(a, i, subs);
+      const mine = collapsed ? [] : delegatesOf(a.address);
+      const r = row(a, i, subs.length + mine.length);
       if (this.folded.has(a.address)) return [r];
       const tabs = ownedBy.get(a.address);
       const shownSubs = tabs ? continued(subs) : subs;
@@ -547,17 +551,18 @@ export default class Agents extends View {
         this.tabsOpen.has(a.address) ? this.tabsOpen.delete(a.address) : this.tabsOpen.add(a.address);
         cx.notify();
       };
-      return [r, ...shownSubs.map((s) => this.subRow(t, s, shown, byPriority)), ...(tabs ? tabsSection(t, tabs, this.tabsOpen.has(a.address), toggle) : [])];
+      return [r, ...shownSubs.map((s) => this.subRow(t, s, shown, byPriority)), ...(tabs ? tabsSection(t, tabs, this.tabsOpen.has(a.address), toggle) : []),
+        ...mine.map((d) => delegateRow(t, d, now, true))];
     };
 
-    // Folds or opens an agent's sub-agents. With Option, every agent's, to match the one clicked.
+    // Folds or opens an agent's sub-agents and delegates. With Option, every agent's, to match the one clicked.
     const toggleFold = (a, e, cx) => {
       cx.stop_propagation();
       this.press = null;
       this.dragged = null;
       this.dragOver = null;
       const closing = !this.folded.has(a.address);
-      const targets = e.modifiers.alt ? list.filter((x) => this.tree(all, x.address).length > 0).map((x) => x.address) : [a.address];
+      const targets = e.modifiers.alt ? list.filter((x) => this.tree(all, x.address).length > 0 || delegatesOf(x.address).length > 0).map((x) => x.address) : [a.address];
       for (const address of targets) closing ? this.folded.add(address) : this.folded.delete(address);
       cx.notify();
     };
@@ -573,7 +578,7 @@ export default class Agents extends View {
       setShared(PIN_ORDER, [...order, ...offline]);
     };
 
-    const row = (a, i, subs = []) => {
+    const row = (a, i, kids = 0) => {
       const pic = icon(a.program, 16, t.foreground);
       // An agent on another machine (`vps/t7`) says which.
       const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
@@ -596,8 +601,8 @@ export default class Agents extends View {
       // Under a space header the space goes without saying; without one (priority,
       // pinned) the space's letter tile stands in for the program icon.
       const full = byPriority || isPinned;
-      // With sub-agents, hovering the row turns the tile's letter into the fold caret.
-      const caret = subs.length > 0 && this.hovered === a.address
+      // With sub-agents or delegates, hovering the row turns the tile's letter into the fold caret.
+      const caret = kids > 0 && this.hovered === a.address
         ? `mods/workspace-chrome/chevron-${this.folded.has(a.address) ? "right" : "down"}.svg`
         : null;
       const lead = full || !pic || caret ? spaceTile(t, { id: a.space, name: a.space_name, color: this.colorOf.get(a.address), icon: caret }) : pic;
@@ -654,7 +659,7 @@ export default class Agents extends View {
           openOverlay({ mod: "coopdinator-agents", kind: "popup", at: "pointer", width: 168, height: 235, props: { agentMenu: a.address } });
         })
         .child(div().id(`agent-fold-${a.address}`)
-          .when(subs.length > 0, el => el
+          .when(kids > 0, el => el
             .on_mouse_down("left", () => { this.pressOnFoldTile = true; })
             .on_click((e, cx) => toggleFold(a, e, cx)))
           .child(lead))
@@ -748,7 +753,7 @@ export default class Agents extends View {
       .when(list.length === 0 && !collapsed, (el) =>
         el.child(div().px(12).text_size(12).text_color(t.dim).child("No agent status yet. Agents show up here when they report their status. Older versions and agents inside tmux may not.")),
       )
-      .child(v_flex().id("ag-list").flex_1().min_h(0).px(collapsed ? 0 : 8).overflow_y_scrollbar().mode("always").track_scroll(this.listScroll).children(collapsed ? rows : [...rows, ...delegatesRows(t, this)]))
+      .child(v_flex().id("ag-list").flex_1().min_h(0).px(collapsed ? 0 : 8).overflow_y_scrollbar().mode("always").track_scroll(this.listScroll).children(collapsed ? rows : [...rows, ...delegatesRows(t, this, new Set(list.map((a) => a.address)))]))
       .when(collapsed, (el) =>
         el.child(
           h_flex()

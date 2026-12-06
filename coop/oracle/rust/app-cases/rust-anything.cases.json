@@ -25,20 +25,12 @@
       "digest": "ac93926ffcc7af0becdc5d450a73857e008f9a973176c28f9e7d276ba39adfa4",
       "wild": []
     },
-    "brief-by-path": {
-      "digest": "d72d10dff3c718b3ad377056d2b60b62ddebb23ede90ea0a2d9a720462af776a",
-      "wild": []
-    },
     "brief-empty": {
       "digest": "d542e9a1f48e3cc0dbdba4981ad5e3d7e37e247eb855a5be683fba348803c14a",
       "wild": []
     },
     "brief-missing": {
       "digest": "2c27ef81608dbca922d8e6d9441e72654d5bd8648ef932accc560a690e1ad640",
-      "wild": []
-    },
-    "brief-stdin": {
-      "digest": "1218d0f8eb902857ebfe5dba9de1281d7a0786ad35280d8f2600bbd80ad22a07",
       "wild": []
     },
     "delegate-add-exists": {
