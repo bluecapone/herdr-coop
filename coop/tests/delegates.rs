@@ -1,4 +1,4 @@
-//! The delegate-file cases the Python oracle cannot record (it only knew Herdr terminals):
+//! The delegate-file cases the recorded oracle cases cannot cover (the Python coop only knew Herdr terminals):
 //! coop reading `<state>/delegates/<repo-name>__<slug>.json` as the daemon writes it. Ending a
 //! delegate goes through `coop daemon`, which needs no omp or pi for a delegate it does not run.
 

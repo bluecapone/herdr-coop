@@ -1,3 +1,0 @@
-#!/bin/sh
-# Herdr with no terminals: the Python coop sees an empty fleet, as the Rust one does with no delegate files.
-echo '{"terminals": []}'

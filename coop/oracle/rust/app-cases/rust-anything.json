@@ -2,8 +2,7 @@
   "schema": "rust-anything/app-cases@1",
   "name": "coop",
   "run": [
-    "sh",
-    "py-coop.sh"
+    "../target/debug/coop"
   ],
   "normalize": [
     "timestamps"
